@@ -265,6 +265,96 @@ function pickUpload() {
   document.body.append(i); i.click();
 }
 
+
+const albumUrl = (name) => `${DAV}/photos/${encodeURIComponent(UID)}/albums/${encodeURIComponent(name)}`;
+function albumMenu(a, titleEl) {
+  sheet({ title: a.name, actions: [
+    { label: 'Umbenennen', icon: 'file', onClick: () => {
+      const inp = h('input', { class: 'txt', value: a.name, enterkeyhint: 'done' });
+      const go = async () => {
+        const n = inp.value.trim(); if (!n || n === a.name) { s.close(); return; }
+        s.close();
+        try {
+          await api(albumUrl(a.name), { method: 'MOVE', headers: { Destination: location.origin + albumUrl(n) } });
+          a.name = n; a.cluster_id = UID + '/' + n; titleEl.textContent = n;
+          const top = App.stack[App.stack.length - 1]; if (top && top.album === a) top.tl.query = `albums=${encodeURIComponent(a.cluster_id)}`;
+          loadAlbums(true); App.collectionsDirty = true; App.collections?.render(); toast('Album umbenannt');
+        } catch (e) { toast('Umbenennen fehlgeschlagen'); }
+      };
+      const s = sheet({ title: 'Album umbenennen', content: inp, actions: [{ label: 'Speichern', icon: 'check', primary: true, keep: true, onClick: go }, { label: 'Abbrechen' }] });
+      inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+      setTimeout(() => { inp.focus(); inp.select(); }, 300);
+    } },
+    { label: 'Album löschen', icon: 'trash', danger: true, onClick: async () => {
+      if (!await confirmSheet(`Album „${a.name}“ löschen?`, 'Nur das Album wird gelöscht. Die Fotos bleiben in deiner Zeitleiste.', 'Album löschen')) return;
+      try { await api(albumUrl(a.name), { method: 'DELETE' }); App.pop(); loadAlbums(true); App.collectionsDirty = true; App.collections?.render(); toast('Album gelöscht'); }
+      catch (e) { toast('Löschen fehlgeschlagen'); }
+    } },
+  ] });
+}
+async function removeFromAlbum(entry) {
+  if (!entry || !entry.album) return;
+  const ps = entry.tl.selected();
+  let n = 0;
+  for (const p of ps) {
+    try { const i = await info(p); await api(albumUrl(entry.album.name) + '/' + encodeURIComponent(i.basename), { method: 'DELETE' }); n++; } catch (e) {}
+  }
+  entry.tl.setSelecting(false);
+  entry.tl.removePhotos(ps.slice(0, n));
+  loadAlbums(true); App.collectionsDirty = true;
+  toast(`${plural(n, 'Foto', 'Fotos')} aus dem Album entfernt`);
+}
+
+// ---------------------------------------------------------------- Papierkorb (restore or delete for good)
+async function openTrash() {
+  const view = h('div', { class: 'view push enter' });
+  const sc = h('div', { class: 'scroller' });
+  const sub = h('div', { class: 'sub' }, 'Wird geladen …');
+  const allBtn = h('button', { class: 'iconbtn', style: 'width:auto;padding:0 12px;font-weight:600;color:var(--accent)' }, 'Alle');
+  const topbar = h('div', { class: 'topbar', style: 'padding-left:calc(4px + var(--sal))' }, h('button', { class: 'iconbtn', onclick: () => App.pop() }, icon('back')), h('div', { class: 'ttl' }, h('h1', null, 'Papierkorb'), sub), allBtn);
+  const grid = h('div', { class: 'tl-grid', style: 'grid-template-columns:repeat(4,1fr);grid-auto-rows:calc((100vw - 6px) / 4)' });
+  const bar = h('div', { class: 'selbar' });
+  sc.append(h('div', { class: 'pad-top', style: 'height:calc(var(--topbar-h) + var(--sat) + 6px)' }), h('p', { style: 'margin:0 16px 12px;color:var(--text2);font-size:14px' }, 'Tippe Fotos an, um sie wiederherzustellen oder endgültig zu löschen.'), grid, h('div', { style: 'height:calc(var(--tabbar-h) + var(--sab) + 20px)' }));
+  view.append(sc, topbar, bar);
+  $('#app').insertBefore(view, App.tabbar);
+  App.tabbar.classList.add('hide');
+  requestAnimationFrame(() => requestAnimationFrame(() => view.classList.remove('enter')));
+  let items = [];
+  const sel = new Set();
+  const upd = () => { bar.classList.toggle('show', sel.size > 0); allBtn.textContent = sel.size && sel.size === items.length ? 'Keine' : 'Alle'; sub.textContent = sel.size ? `${sel.size} ausgewählt` : plural(items.length, 'Element', 'Elemente'); };
+  const tl = { setSelecting() { sel.clear(); for (const c of grid.children) c.classList.remove('on'); upd(); }, selected: () => [], photosChanged() {}, removePhotos() {} };
+  App.stack.push({ view, tl, topbar });
+  App.edgeSwipe(view, () => App.pop());
+  const render = () => {
+    grid.textContent = '';
+    for (const it of items) {
+      const img = h('img', { alt: '', decoding: 'async', loading: 'lazy' }); img.onload = () => img.classList.add('ld');
+      img.src = `${WEB}/index.php/apps/files_trashbin/preview?fileId=${it.fileid}&x=256&y=256&a=0`;
+      const c = h('div', { class: 'cell' }, img, it.mimetype.startsWith('video/') ? h('div', { class: 'badge' }, icon('play', 'fill')) : null, h('div', { class: 'sel', style: 'display:block' }));
+      c.onclick = () => { if (sel.has(it)) sel.delete(it); else sel.add(it); c.classList.toggle('on', sel.has(it)); upd(); };
+      c._it = it; grid.append(c);
+    }
+    if (!items.length) grid.replaceWith(h('div', { class: 'empty' }, icon('trash'), h('div', null, 'Der Papierkorb ist leer')));
+    upd();
+  };
+  allBtn.onclick = () => { const all = sel.size !== items.length; sel.clear(); if (all) items.forEach(i => sel.add(i)); for (const c of grid.children) c.classList.toggle('on', sel.has(c._it)); upd(); };
+  const run = async (fn, okMsg) => {
+    const list = [...sel]; let n = 0; const bar2 = App.progress(true);
+    for (const it of list) { try { await fn(it); n++; items = items.filter(x => x !== it); } catch (e) {} bar2(n / list.length); }
+    App.progress(false); sel.clear(); render(); toast(okMsg(n));
+  };
+  const seg = p => p.split('/').map(encodeURIComponent).join('/');
+  bar.append(
+    h('button', { onclick: () => run(it => api(DAV + seg(it.trash_path), { method: 'MOVE', headers: { Destination: location.origin + `${DAV}/trashbin/${encodeURIComponent(UID)}/restore/${encodeURIComponent(it.trash_path.split('/').pop())}` } }),
+      n => { App.main.reload().catch(() => {}); return `${plural(n, 'Element', 'Elemente')} wiederhergestellt`; }) }, icon('refresh'), 'Wiederherstellen'),
+    h('button', { class: 'danger', onclick: async () => {
+      if (!await confirmSheet(`${plural(sel.size, 'Element', 'Elemente')} endgültig löschen?`, 'Das kann nicht rückgängig gemacht werden.', 'Endgültig löschen')) return;
+      run(it => api(DAV + seg(it.trash_path), { method: 'DELETE' }), n => `${plural(n, 'Element', 'Elemente')} endgültig gelöscht`);
+    } }, icon('trash'), 'Endgültig löschen'));
+  try { items = (await getJSON(API + '/trash/list')).sort((a, b) => b.deletion_time - a.deletion_time); render(); }
+  catch (e) { sub.textContent = 'Konnte nicht geladen werden'; }
+}
+
 // ================================================================ Timeline (virtualized photo grid)
 const COLS = [3, 4, 5, 7];
 class Timeline {
@@ -290,7 +380,7 @@ class Timeline {
     }
     const q = this.query ? '?' + this.query : '';
     const list = await getJSON(API + '/days' + q);
-    if (this.query === '') try { localStorage.setItem(cacheKey, JSON.stringify(list.map(d => ({ dayid: d.dayid, count: d.count })))); } catch (e) {}
+    if (this.query === '') try { localStorage.setItem(cacheKey, JSON.stringify(list.map(d => d.detail ? { dayid: d.dayid, count: d.count, detail: d.detail } : { dayid: d.dayid, count: d.count }))); } catch (e) {}
     this.loaded = true;
     this.setDays(list);
     if (this.opts.memories) this.buildMemories();
@@ -762,6 +852,12 @@ class Viewer {
     this.vc.classList.toggle('show', !!p.isvideo);
     this.playBtn.classList.remove('show'); this.spin.classList.remove('show');
     if (this.infoEl.classList.contains('show')) this.showInfo();
+    clearTimeout(this.placeT);
+    this.placeT = setTimeout(() => info(p).then(i => {
+      if (this.p !== p || !i.address) return;
+      const place = i.address.split(',').map(x => x.trim()).filter(Boolean);
+      this.when.lastChild.textContent = F.time.format(d) + ' · ' + (place.length > 2 ? place.slice(0, 2).join(', ') : place.join(', '));
+    }).catch(() => {}), 350);
   }
   async loadNeighbors() {
     const i = this.idx;
@@ -769,6 +865,8 @@ class Viewer {
     if (this.idx !== i) return;
     if (this.slides[0]._p !== a) this.fill(this.slides[0], a);
     if (this.slides[2]._p !== b) this.fill(this.slides[2], b);
+    // warm the cache one further in each direction so fast swiping stays smooth
+    for (const k of [i + 2, i - 2]) this.src.photoAt(k).then(p => { if (p && !p.isvideo) new Image().src = preview(p, 1024, false); }).catch(() => {});
   }
   async go(dir) {
     const target = await this.src.photoAt(this.idx + dir);
@@ -1080,6 +1178,7 @@ const App = {
     this.selbar = h('div', { class: 'selbar' },
       h('button', { onclick: () => sharePhotos(this.active().selected()) }, icon('share'), 'Teilen'),
       h('button', { onclick: () => addToAlbum(this.active().selected()) }, icon('album'), 'Album'),
+      this.rmAlbumBtn = h('button', { style: 'display:none', onclick: () => removeFromAlbum(this.stack[this.stack.length - 1]) }, icon('x'), 'Entfernen'),
       h('button', { onclick: async () => { const ps = this.active().selected(); const on = ps.some(p => !p.isfavorite); await setFavorite(ps, on); toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'); this.active().setSelecting(false); } }, icon('star'), 'Favorit'),
       h('button', { class: 'danger', onclick: async () => { const ps = this.active().selected(); if (!await confirmSheet(`${plural(ps.length, 'Element', 'Elemente')} löschen?`, 'Sie werden in den Nextcloud-Papierkorb verschoben.', 'Löschen')) return; try { await deletePhotos(ps); toast('In den Papierkorb verschoben'); } catch (e) { toast('Löschen fehlgeschlagen'); } this.active().setSelecting(false); } }, icon('trash'), 'Löschen'));
     app.append(vPhotos, this.topbar, this.tabbar, this.selbar, h('div', { class: 'scrim' }));
@@ -1105,7 +1204,6 @@ const App = {
     });
     this.lastLoad = Date.now();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-    this.reportLayout();
   },
   // iOS keeps home-screen apps alive for days: reload when a new version was deployed
   async checkUpdate() {
@@ -1134,6 +1232,8 @@ const App = {
   },
   onSelect(n, on) {
     this.selbar.classList.toggle('show', on);
+    const top0 = this.stack[this.stack.length - 1];
+    this.rmAlbumBtn.style.display = top0 && top0.album ? '' : 'none';
     this.tabbar.classList.toggle('hide', on || this.stack.length > 0);
     const top = this.stack.length ? this.stack[this.stack.length - 1].topbar : this.topbar;
     if (on) {
@@ -1151,11 +1251,13 @@ const App = {
     return f => { if (this._prog) this._prog.firstChild.style.width = Math.round(f * 100) + '%'; };
   },
   /** push a full-screen timeline (album, person, place, favorites, …) */
-  openCluster(title, query, sub) {
+  openCluster(title, query, sub, opts = {}) {
     const view = h('div', { class: 'view push enter' });
     const sc = h('div', { class: 'scroller' });
     const subEl = h('div', { class: 'sub' }, sub || '');
-    const topbar = h('div', { class: 'topbar', style: 'padding-left:calc(4px + var(--sal))' }, h('button', { class: 'iconbtn', onclick: () => this.pop() }, icon('back')), h('div', { class: 'ttl' }, h('h1', null, title), subEl));
+    const titleEl = h('h1', null, title);
+    const topbar = h('div', { class: 'topbar', style: 'padding-left:calc(4px + var(--sal))' }, h('button', { class: 'iconbtn', onclick: () => this.pop() }, icon('back')), h('div', { class: 'ttl' }, titleEl, subEl),
+      opts.album ? h('button', { class: 'iconbtn', onclick: () => albumMenu(opts.album, titleEl) }, icon('more')) : null);
     view.append(sc, topbar);
     sc.append(h('div', { class: 'pad-top', style: 'height:calc(var(--topbar-h) + var(--sat) + 6px)' }));
     const tl = new Timeline(sc, query, { emptyText: 'Keine Fotos', onCount: n => { subEl.textContent = plural(n, 'Element', 'Elemente'); }, onSelect: (n, on) => this.onSelect(n, on), fsBottom: 20 });
@@ -1163,7 +1265,7 @@ const App = {
     $('#app').insertBefore(view, this.tabbar);
     this.tabbar.classList.add('hide');
     requestAnimationFrame(() => requestAnimationFrame(() => view.classList.remove('enter')));
-    const entry = { view, tl, topbar };
+    const entry = { view, tl, topbar, album: opts.album };
     this.stack.push(entry);
     this.edgeSwipe(view, () => this.pop());
     tl.load().catch(e => toast('Laden fehlgeschlagen: ' + e.message));
@@ -1206,19 +1308,6 @@ const App = {
       { label: 'Neu laden', icon: 'refresh', onClick: () => location.reload() },
     ] });
   },
-  // one-time layout report for debugging on the real iPhone (via fotopwa metrics endpoint)
-  reportLayout() {
-    if (!/iPhone|iPad/.test(navigator.userAgent) || sessionStorage.getItem('fpRep')) return;
-    sessionStorage.setItem('fpRep', '1');
-    const inner0 = innerHeight, rs = [];
-    addEventListener('resize', () => rs.push([Math.round(performance.now()), innerHeight]));
-    setTimeout(() => {
-      const r = s => { const e = $(s); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; };
-      const cs = getComputedStyle(H), bs = getComputedStyle(document.body); const m = { app: 'fotos', standalone: !!STANDALONE, modes: ['standalone','fullscreen','minimal-ui','browser'].filter(x => matchMedia(`(display-mode: ${x})`).matches), sa: H.classList.contains('sa'), htmlH: cs.height, htmlPos: cs.position, bodyPos: bs.position, vh100: cssPx('100vh'), lvh: cssPx('100lvh'), dvh: cssPx('100dvh'), inner0, inner: innerHeight, screen: [screen.width, screen.height], resizes: rs, sat: safeTop(), sab: safeBottom(), tabbar: r('.tabbar'), appEl: r('#app'), v: H.dataset.v };
-      const fd = new FormData(); fd.append('m', JSON.stringify(m));
-      fetch(WEB + '/index.php/apps/fotopwa/metrics', { method: 'POST', body: fd, headers: { requesttoken: TOKEN }, credentials: 'same-origin' }).catch(() => {});
-    }, 4000);
-  },
 };
 
 // ---------------------------------------------------------------- Sammlungen
@@ -1233,7 +1322,8 @@ class Collections {
     sc.append(h('div', { class: 'pad-top' }));
     sc.append(h('div', { class: 'quick', style: 'margin-top:8px' },
       h('button', { class: 'qbtn', onclick: () => App.openCluster('Favoriten', 'fav=1') }, icon('star'), 'Favoriten'),
-      h('button', { class: 'qbtn', onclick: () => App.openCluster('Videos', 'vid=1') }, icon('video'), 'Videos')));
+      h('button', { class: 'qbtn', onclick: () => App.openCluster('Videos', 'vid=1') }, icon('video'), 'Videos'),
+      h('button', { class: 'qbtn', onclick: () => openTrash() }, icon('trash'), 'Papierkorb')));
     const people = h('div', { class: 'sec' }), places = h('div', { class: 'sec' }), albums = h('div', { class: 'sec' }), things = h('div', { class: 'sec' });
     sc.append(albums, h('div', { class: 'pad-bot' })); // people/places/things are auto-generated: they live in the search tab
     const cl = b => getJSON(`${API}/clusters/${b}`).catch(() => []);
@@ -1254,7 +1344,7 @@ class Collections {
     }
     const grid = h('div', { class: 'albums' });
     al.sort((a, b) => (b.last_added_photo || 0) - (a.last_added_photo || 0) || (b.created || 0) - (a.created || 0));
-    for (const a of al) grid.append(h('button', { class: 'album', onclick: () => App.openCluster(a.name, `albums=${encodeURIComponent(a.cluster_id)}`) },
+    for (const a of al) grid.append(h('button', { class: 'album', onclick: () => App.openCluster(a.name, `albums=${encodeURIComponent(a.cluster_id)}`, '', { album: a.user === UID ? a : null }) },
       h('div', { class: 'cv' }, a.count ? h('img', { src: `${API}/clusters/albums/preview?name=${encodeURIComponent(a.cluster_id)}&c=${a.cover_etag || a.last_added_photo_etag || ''}`, loading: 'lazy', alt: '' }) : icon('album')),
       h('b', null, a.name), h('small', null, plural(a.count, 'Element', 'Elemente') + (a.user !== UID ? ' · ' + (a.user_display || a.user) : ''))));
     albums.append(h('h2', null, 'Alben', h('button', { onclick: () => newAlbumSheet() }, '+ Neu')), al.length ? grid : h('p', { class: 'empty', style: 'padding:20px' }, 'Noch keine Alben'));

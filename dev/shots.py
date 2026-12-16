@@ -1,0 +1,92 @@
+"""Screenshots + interaction checks of the Fotos app on a simulated iPhone 15 Pro (Playwright WebKit).
+Run via dev/run.sh. Expects a Nextcloud test instance at $NC_URL with user $NC_USER (password in /secrets/admin)."""
+import sys, time, json, os
+BASE = os.environ.get("NC_URL", "http://localhost:8085"); USER = os.environ.get("NC_USER", "testadmin")
+from playwright.sync_api import sync_playwright
+OUT = "/out"; SAT, SAB = 59, 34
+PW = open("/secrets/admin").read().strip()
+steps = sys.argv[1:] or ["main"]
+with sync_playwright() as p:
+    dev = p.devices["iPhone 15 Pro"]
+    b = p.webkit.launch()
+    ctx = b.new_context(**dev, color_scheme="dark", locale="de-DE")
+    pg = ctx.new_page()
+    logs = []
+    pg.on("console", lambda m: logs.append(f"{m.type}: {m.text}"))
+    pg.on("pageerror", lambda e: logs.append(f"PAGEERROR: {e}"))
+    pg.on("response", lambda r: logs.append(f"error: HTTP {r.status} {r.request.method} {r.url[:150]}") if r.status >= 400 else None)
+    pg.goto(BASE + "/login")
+    pg.fill("#user", USER); pg.fill("#password", PW); pg.keyboard.press("Enter")
+    pg.wait_for_load_state("networkidle")
+    pg.evaluate(f"localStorage.setItem('fpTest','{SAT},{SAB}')"); 
+    def overlay():
+        pg.evaluate(f"""() => {{ if (document.getElementById('ovl')) return;
+          const w=document.createElement('div');w.id='ovl';w.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:999999';
+          w.innerHTML='<div style="position:absolute;left:0;right:0;top:0;height:{SAT}px;background:rgba(255,0,0,.18);border-bottom:1px solid red"></div><div style="position:absolute;left:50%;transform:translateX(-50%);top:11px;width:125px;height:37px;border-radius:20px;background:#000"></div><div style="position:absolute;left:0;right:0;bottom:0;height:{SAB}px;background:rgba(255,0,0,.18);border-top:1px solid red"></div><div style="position:absolute;left:50%;transform:translateX(-50%);bottom:8px;width:134px;height:5px;border-radius:3px;background:#fff"></div>';
+          document.body.append(w); }}""")
+    def shot(n):
+        overlay(); pg.screenshot(path=f"{OUT}/{n}.png"); print("shot", n)
+    def drag(x0, y0, x1, y1, steps=12, hold=0):
+        pg.mouse.move(x0, y0); pg.mouse.down()
+        if hold: time.sleep(hold)
+        for i in range(1, steps + 1): pg.mouse.move(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps); time.sleep(0.01)
+        pg.mouse.up()
+    pg.goto(BASE + "/index.php/apps/fotopwa/"); pg.wait_for_load_state("networkidle"); time.sleep(2)
+    try:
+     for s in steps:
+         if s == "main": shot("f_main")
+         elif s == "scroll":
+             pg.evaluate("document.querySelector('.scroller').scrollTop=900"); time.sleep(1.2); shot("f_scroll")
+             pg.evaluate("document.querySelector('.scroller').scrollTop=0"); time.sleep(.5)
+         elif s == "viewer":
+             pg.locator(".cell img.ld").nth(2).click(); time.sleep(1.5); shot("f_viewer")
+             drag(330, 400, 40, 400); time.sleep(1); shot("f_viewer_next")
+             pg.mouse.click(196, 420); time.sleep(.6); shot("f_viewer_nochrome"); pg.mouse.click(196, 420); time.sleep(.6)
+             pg.locator(".v-bot button").nth(2).click(); time.sleep(1.2); print("info:", pg.evaluate("document.querySelector('.v-info').className + ' ' + document.querySelector('.v-info').innerText.slice(0,200)")); shot("f_viewer_info")
+             pg.mouse.click(196, 150); time.sleep(.6)
+             drag(196, 300, 196, 600); time.sleep(1); shot("f_viewer_closed")
+         elif s == "video":
+             pg.evaluate("""async()=>{const A=window.FotosApp;const tl=A.main;for(let i=0;i<tl.total;i++){const p=await tl.photoAt(i);if(p&&p.isvideo){A.openViewer(tl,p);return i}}}"""); time.sleep(2.5); shot("f_video")
+             pg.keyboard.press("Escape"); time.sleep(.8)
+         elif s == "select":
+             c = pg.locator(".cell img.ld").nth(1).bounding_box()
+             pg.mouse.move(c["x"] + 20, c["y"] + 20); pg.mouse.down(); time.sleep(.7)
+             c2 = pg.locator(".cell img.ld").nth(3).bounding_box(); pg.mouse.move(c2["x"] + 20, c2["y"] + 20, steps=5); pg.mouse.up(); time.sleep(.6)
+             shot("f_select")
+             pg.locator(".topbar .iconbtn").last.click() if False else pg.evaluate("window.FotosApp.active().setSelecting(false)"); time.sleep(.4)
+         elif s == "collections":
+             pg.locator(".tab").nth(1).click(); time.sleep(2); shot("f_collections")
+         elif s == "album":
+             pg.locator(".album").first.click(); time.sleep(2); shot("f_album")
+             pg.locator(".push .topbar .iconbtn").first.click(); time.sleep(.6)
+         elif s == "search":
+             pg.locator(".tab").nth(2).click(); time.sleep(1.2); shot("f_search")
+             pg.locator(".searchbox input").fill("urla"); time.sleep(.6); shot("f_search_q")
+             pg.locator(".searchbox input").fill(""); pg.locator(".tab").nth(0).click(); time.sleep(.5)
+         elif s == "story":
+             if pg.locator(".mem-card").count():
+                 pg.locator(".mem-card").first.click(); time.sleep(1.5); shot("f_story"); pg.locator(".s-x").click(); time.sleep(.5)
+             else: print("no memories")
+         elif s == "pinch":
+             pg.evaluate("window.FotosApp.main.zoomBy(-1)"); time.sleep(.8); shot("f_cols3"); pg.evaluate("window.FotosApp.main.zoomBy(1)"); time.sleep(.3)
+         elif s == "light":
+             pg.emulate_media(color_scheme="light"); time.sleep(.5); shot("f_light"); pg.emulate_media(color_scheme="dark")
+         elif s == "trash":
+             pg.locator(".tab").nth(1).click(); time.sleep(1.2)
+             pg.locator(".qbtn").nth(2).click(); time.sleep(2); shot("f_trash")
+             if pg.locator(".push .cell").count():
+                 pg.locator(".push .cell").first.click(); time.sleep(.4); shot("f_trash_sel")
+                 pg.locator(".push .selbar button").first.click(); time.sleep(2.5); shot("f_trash_restored")
+             pg.locator(".push .topbar .iconbtn").first.click(); time.sleep(.6); pg.locator(".tab").nth(0).click(); time.sleep(.5)
+         elif s == "albummenu":
+             pg.locator(".tab").nth(1).click(); time.sleep(1.2); pg.locator(".album").first.click(); time.sleep(2)
+             c = pg.locator(".push .cell img.ld").first.bounding_box()
+             pg.mouse.move(c["x"] + 20, c["y"] + 20); pg.mouse.down(); time.sleep(.7); pg.mouse.up(); time.sleep(.5); shot("f_album_sel")
+             pg.evaluate("window.FotosApp.active().setSelecting(false)"); time.sleep(.3)
+             pg.locator(".push .topbar .iconbtn").last.click(); time.sleep(.6); shot("f_album_menu"); pg.locator(".sheet-bg").click(); time.sleep(.4)
+             pg.locator(".push .topbar .iconbtn").first.click(); time.sleep(.6); pg.locator(".tab").nth(0).click(); time.sleep(.5)
+         elif s == "account":
+             pg.locator(".avatar").click(); time.sleep(.6); shot("f_account"); pg.locator(".sheet-bg").click(); time.sleep(.4)
+    finally:
+     print("\n".join(l for l in logs if ("vend" in l or "error" in l.lower() or "PAGEERROR" in l) and "files:" not in l and "Failed to load resource" not in l)[:4000])
+    b.close()
