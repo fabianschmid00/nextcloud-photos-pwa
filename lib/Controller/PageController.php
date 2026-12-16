@@ -31,6 +31,10 @@ class PageController extends Controller {
     #[NoCSRFRequired]
     public function index(): TemplateResponse {
         $user = $this->session->getUser();
+        if (!$this->apps->isEnabledForUser('memories', $user)) {
+            // the app is only a front end for Memories: explain instead of showing a broken page
+            return new TemplateResponse('fotopwa', 'nomemories', ['memories' => 'https://apps.nextcloud.com/apps/memories'], TemplateResponse::RENDER_AS_GUEST);
+        }
         $v = $this->apps->getAppVersion('fotopwa');
         $res = new TemplateResponse('fotopwa', 'app', [
             'uid' => $user->getUID(),
@@ -41,7 +45,6 @@ class PageController extends Controller {
             'css' => $this->url->linkTo('fotopwa', 'css/fotos.css') . '?v=' . $v,
             'js' => $this->url->linkTo('fotopwa', 'js/fotos.js') . '?v=' . $v,
             'icon' => $this->url->linkTo('fotopwa', 'img/icon-180.png') . '?v=' . $v,
-            'nonce' => $this->nonce(),
             'lang' => \OCP\Server::get(\OCP\L10N\IFactory::class)->getUserLanguage($user),
         ], TemplateResponse::RENDER_AS_BLANK);
         $csp = new ContentSecurityPolicy();
@@ -53,15 +56,6 @@ class PageController extends Controller {
         $csp->addAllowedWorkerSrcDomain("'self'");
         $res->setContentSecurityPolicy($csp);
         return $res;
-    }
-
-    /** CSP nonce for our <script> tag (Nextcloud only allows nonce'd scripts). */
-    private function nonce(): string {
-        try {
-            return \OCP\Server::get(\OC\Security\CSP\ContentSecurityPolicyNonceManager::class)->getNonce();
-        } catch (\Throwable) {
-            return '';
-        }
     }
 
     #[PublicPage]

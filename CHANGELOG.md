@@ -1,0 +1,22 @@
+# Changelog
+
+## 1.4.0
+- Ready for the Nextcloud app store: entry in the Nextcloud app menu, store metadata and screenshots, release workflow
+- Shows a notice instead of a broken page when Memories is not enabled
+- Removed the home-screen tweaks that were injected into every Nextcloud page (the app no longer changes other apps)
+
+## 1.3.0
+- English user interface (follows the Nextcloud language, switchable in the account menu)
+- Trash: press and hold, then drag to select several items
+- Account menu opens the Nextcloud app
+
+## 1.2.1
+- Fixed confirmation dialogs (deleting photos, albums and trash items did nothing)
+
+## 1.2.0
+- Trash view with restore and permanent delete
+- Rename and delete albums, remove photos from albums
+- Place name in the viewer header, faster swiping and start-up
+
+## 1.1.x
+- First versions of the app: timeline, viewer, selection, collections, search, upload

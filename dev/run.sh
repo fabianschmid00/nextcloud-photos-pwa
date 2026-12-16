@@ -10,7 +10,6 @@ SECRETS=${SECRETS:-$HOME/.config/fotopwa-test}
 OUT=${OUT:-/tmp/fotos-shots}
 PW_IMAGE=${PW_IMAGE:-pw-local}
 mkdir -p "$OUT"
-python3 "$DIR/../build.py" >/dev/null
 docker exec -u www-data "$NC_CONTAINER" php occ upgrade >/dev/null 2>&1 || true
 docker exec "$NC_CONTAINER" apache2ctl graceful 2>/dev/null; sleep 1
-docker run --rm --network host -e NC_URL -e NC_USER -v "$DIR":/t:ro -v "$SECRETS":/secrets:ro -v "$OUT":/out "$PW_IMAGE" python3 /t/shots.py "$@"
+docker run --rm --network host -e NC_URL -e NC_USER -e CLEAN -e FP_LANG -v "$DIR":/t:ro -v "$SECRETS":/secrets:ro -v "$OUT":/out "$PW_IMAGE" python3 /t/shots.py "$@"

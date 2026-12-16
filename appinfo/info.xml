@@ -1,15 +1,42 @@
 <?xml version="1.0"?>
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
     <id>fotopwa</id>
-    <name>Fotos PWA</name>
-    <summary>Mobile photo app (PWA) for the iPhone home screen, built on Nextcloud Memories</summary>
-    <description>Fotos: a touch-first photo app in the style of Google Photos at /apps/fotopwa/, using the Memories API. Also polishes the Memories web app when installed to the iOS home screen.</description>
-    <version>1.3.0</version>
+    <name>Fotos</name>
+    <summary>A fast, touch-first photo app for your phone's home screen, built on Memories</summary>
+    <description><![CDATA[**Fotos** is a mobile web app (PWA) for your Nextcloud photos, designed to feel like a native photo app on the iPhone and Android home screen. It is a front end for [Memories](https://apps.nextcloud.com/apps/memories), which does the indexing, previews, albums, faces and places in the background. **Memories must be installed.**
+
+- Virtualized timeline for tens of thousands of photos, pinch to change the grid, fast scroller
+- "On this day" memories from earlier years, shown as full-screen stories
+- Viewer with swipe, pinch and double-tap zoom, swipe down to close, swipe up for details and map, videos and live photos
+- Press and hold, then drag to select; share via the system share sheet, add to album, favorite, delete
+- Albums (create, rename, delete), favorites, videos and a trash view with restore
+- Search for people, places and things (from Recognize), albums and dates
+- Upload from the phone's photo library
+- English and German
+
+Open `/apps/fotopwa/` on your phone and add it to the home screen.]]></description>
+    <version>1.4.0</version>
     <licence>agpl</licence>
-    <author>local</author>
+    <author homepage="https://github.com/fabianschmid00">Fabian Schmid</author>
     <namespace>FotoPwa</namespace>
-    <category>customization</category>
+    <category>multimedia</category>
+    <website>https://github.com/fabianschmid00/nextcloud-photos-pwa</website>
+    <bugs>https://github.com/fabianschmid00/nextcloud-photos-pwa/issues</bugs>
+    <repository type="git">https://github.com/fabianschmid00/nextcloud-photos-pwa.git</repository>
+    <screenshot small-thumbnail="https://raw.githubusercontent.com/fabianschmid00/nextcloud-photos-pwa/main/screenshots/timeline.png">https://raw.githubusercontent.com/fabianschmid00/nextcloud-photos-pwa/main/screenshots/overview.png</screenshot>
+    <screenshot>https://raw.githubusercontent.com/fabianschmid00/nextcloud-photos-pwa/main/screenshots/timeline.png</screenshot>
+    <screenshot>https://raw.githubusercontent.com/fabianschmid00/nextcloud-photos-pwa/main/screenshots/viewer.png</screenshot>
+    <screenshot>https://raw.githubusercontent.com/fabianschmid00/nextcloud-photos-pwa/main/screenshots/collections.png</screenshot>
     <dependencies>
-        <nextcloud min-version="30" max-version="40"/>
+        <php min-version="8.1"/>
+        <nextcloud min-version="30" max-version="35"/>
     </dependencies>
+    <navigations>
+        <navigation>
+            <name>Fotos</name>
+            <route>fotopwa.page.index</route>
+            <icon>app.svg</icon>
+            <order>6</order>
+        </navigation>
+    </navigations>
 </info>

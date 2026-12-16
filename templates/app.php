@@ -15,9 +15,10 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="<?php p($_['icon']); ?>">
-<script nonce="<?php p($_['nonce']); ?>">if(navigator.standalone||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches)document.documentElement.classList.add('sa');</script>
+<?php // runs before the CSS: mark home-screen mode so the 100vh root fix applies (see css/fotos.css)
+emit_script_tag('', "if(navigator.standalone||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches)document.documentElement.classList.add('sa');"); ?>
 <link rel="stylesheet" href="<?php p($_['css']); ?>">
-<script defer nonce="<?php p($_['nonce']); ?>" src="<?php p($_['js']); ?>"></script>
+<?php emit_script_tag($_['js']); ?>
 </head>
 <body><div id="app"></div></body>
 </html>

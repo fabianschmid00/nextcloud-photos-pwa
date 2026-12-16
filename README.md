@@ -1,5 +1,7 @@
 # Fotos – a mobile photo app for Nextcloud Memories
 
+![Screenshots](screenshots/overview.png)
+
 A Nextcloud app (`fotopwa`) that turns [Memories](https://github.com/pulsejet/memories) into a photo app that feels native on the iPhone home screen, in the spirit of Google Photos. Memories does all the work in the background (indexing, previews, albums, faces, places); this app is only a fast, touch-first front end on top of its API.
 
 ## Features
@@ -15,7 +17,7 @@ A Nextcloud app (`fotopwa`) that turns [Memories](https://github.com/pulsejet/me
 - Thumbnails cached on the device by a service worker; the open app reloads itself when a new version is deployed.
 - German and English UI: follows the Nextcloud user language, switchable in the account menu.
 
-It also adds home-screen meta tags and standalone styling to the regular Memories page (`css/standalone.css`, generated from `src/app.css` by `build.py`).
+Memories must be installed and enabled; without it the app shows a notice.
 
 ## Requirements
 
@@ -23,6 +25,10 @@ It also adds home-screen meta tags and standalone styling to the regular Memorie
 - Optional: Recognize (people/things) and Memories places setup (places).
 
 ## Install
+
+From the Nextcloud app store (once published): *Apps → Multimedia → Fotos*, or `occ app:install fotopwa`.
+
+From source:
 
 ```sh
 cd /var/www/nextcloud/apps            # or your custom apps directory
@@ -43,15 +49,19 @@ To update: `git pull` in the app folder (and `occ upgrade` if the version in `ap
 - **Empty band at the bottom:** with `black-translucent`, iOS launches home-screen apps one status bar too short and only grows them if the root element is `100vh` tall (not `100%`/`100dvh`). The CSS sets this in standalone mode, both via the `display-mode` media query and via a class set before the CSS loads. Background: [ios-pwa-status-bar-gap](https://github.com/LivingSparks10/ios-pwa-status-bar-gap).
 - **Previews:** the grid only requests 256 px squares and the viewer 1024 px previews, because Nextcloud pre-generates these sizes; other sizes are rendered on demand, which is slow on small servers. Full resolution loads only when zooming in.
 
+## Releasing
+
+1. Bump `<version>` in `appinfo/info.xml` and add a section to `CHANGELOG.md`.
+2. Tag and push: `git tag v1.4.0 && git push --tags`.
+3. The `Release` workflow builds `fotopwa.tar.gz` (without `dev/`, `screenshots/`, `.github/`), attaches it to a GitHub release and, if the `APP_PRIVATE_KEY` and `APPSTORE_TOKEN` repository secrets are set, signs it and publishes it to apps.nextcloud.com.
+
 ## Files
 
 | Path | Purpose |
 |---|---|
 | `lib/Controller/PageController.php`, `templates/app.php` | the Fotos page, web manifest, service worker, version endpoint |
 | `js/fotos.js`, `css/fotos.css`, `js/sw.js` | the app (vanilla JS, no build step) |
-| `lib/Listener/AddPwaTags.php`, `src/app.css` → `css/standalone.css`, `js/pwa.js` | home-screen polish for the regular Memories page |
 | `dev/` | screenshot test on a simulated iPhone (Playwright WebKit against a Nextcloud test container, see `dev/run.sh`) |
-| `extras/memories-manifest/` | optional Apache snippet that replaces Nextcloud's generated Memories manifest |
 
 ## License
 

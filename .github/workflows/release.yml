@@ -1,0 +1,38 @@
+# Builds the app tarball for a version tag (v1.2.3), attaches it to a GitHub release and,
+# if the secrets are set, signs it and publishes it to the Nextcloud app store.
+#   APP_PRIVATE_KEY  - contents of fotopwa.key (the key whose certificate the app store knows)
+#   APPSTORE_TOKEN   - API token from https://apps.nextcloud.com/account/token
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check version
+        run: |
+          v=$(grep -oP '(?<=<version>)[^<]+' appinfo/info.xml)
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "info.xml has $v, tag is $GITHUB_REF_NAME"; exit 1; }
+      - name: Build tarball
+        run: git archive --prefix=fotopwa/ -o fotopwa.tar.gz HEAD
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" fotopwa.tar.gz --title "$GITHUB_REF_NAME" --notes-file <(awk "/^## ${GITHUB_REF_NAME#v}/{f=1;next} /^## /{f=0} f" CHANGELOG.md)
+      - name: Publish to the Nextcloud app store
+        env:
+          KEY: ${{ secrets.APP_PRIVATE_KEY }}
+          TOKEN: ${{ secrets.APPSTORE_TOKEN }}
+        if: env.KEY != '' && env.TOKEN != ''
+        run: |
+          printf '%s\n' "$KEY" > /tmp/app.key
+          sig=$(openssl dgst -sha512 -sign /tmp/app.key fotopwa.tar.gz | openssl base64 -A)
+          rm /tmp/app.key
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/fotopwa.tar.gz"
+          curl -sf -X POST https://apps.nextcloud.com/api/v1/apps/releases \
+            -H "Authorization: Token $TOKEN" -H 'Content-Type: application/json' \
+            -d "{\"download\":\"$url\",\"signature\":\"$sig\",\"nightly\":false}"

@@ -3,7 +3,7 @@ Run via dev/run.sh. Expects a Nextcloud test instance at $NC_URL with user $NC_U
 import sys, time, json, os
 BASE = os.environ.get("NC_URL", "http://localhost:8085"); USER = os.environ.get("NC_USER", "testadmin")
 from playwright.sync_api import sync_playwright
-OUT = "/out"; SAT, SAB = 59, 34
+OUT = "/out"; CLEAN = bool(os.environ.get("CLEAN")); SAT, SAB = (0, 0) if CLEAN else (59, 34)
 PW = open("/secrets/admin").read().strip()
 steps = sys.argv[1:] or ["main"]
 with sync_playwright() as p:
@@ -19,13 +19,14 @@ with sync_playwright() as p:
     pg.fill("#user", USER); pg.fill("#password", PW); pg.keyboard.press("Enter")
     pg.wait_for_load_state("networkidle")
     pg.evaluate(f"localStorage.setItem('fpTest','{SAT},{SAB}')"); 
+    if os.environ.get("FP_LANG"): pg.evaluate(f"localStorage.setItem('fpLang','{os.environ['FP_LANG']}')")
     def overlay():
         pg.evaluate(f"""() => {{ if (document.getElementById('ovl')) return;
           const w=document.createElement('div');w.id='ovl';w.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:999999';
           w.innerHTML='<div style="position:absolute;left:0;right:0;top:0;height:{SAT}px;background:rgba(255,0,0,.18);border-bottom:1px solid red"></div><div style="position:absolute;left:50%;transform:translateX(-50%);top:11px;width:125px;height:37px;border-radius:20px;background:#000"></div><div style="position:absolute;left:0;right:0;bottom:0;height:{SAB}px;background:rgba(255,0,0,.18);border-top:1px solid red"></div><div style="position:absolute;left:50%;transform:translateX(-50%);bottom:8px;width:134px;height:5px;border-radius:3px;background:#fff"></div>';
           document.body.append(w); }}""")
     def shot(n):
-        overlay(); pg.screenshot(path=f"{OUT}/{n}.png"); print("shot", n)
+        CLEAN or overlay(); pg.screenshot(path=f"{OUT}/{n}.png"); print("shot", n)
     def drag(x0, y0, x1, y1, steps=12, hold=0):
         pg.mouse.move(x0, y0); pg.mouse.down()
         if hold: time.sleep(hold)
