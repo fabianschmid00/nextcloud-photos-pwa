@@ -77,6 +77,13 @@ with sync_playwright() as p:
              if pg.locator(".push .cell").count():
                  pg.locator(".push .cell").first.click(); time.sleep(.4); shot("f_trash_sel")
                  pg.locator(".push .selbar button").first.click(); time.sleep(2.5); shot("f_trash_restored")
+             cells = pg.locator(".push .cell")
+             if cells.count() >= 2:
+                 b0 = cells.nth(0).bounding_box(); b1 = cells.nth(1).bounding_box()
+                 pg.mouse.move(b0["x"] + 20, b0["y"] + 20); pg.mouse.down(); time.sleep(.6)
+                 pg.mouse.move(b1["x"] + 20, b1["y"] + 20, steps=5); pg.mouse.up(); time.sleep(.4); shot("f_trash_drag")
+                 print("TRASH DRAG selected", pg.locator(".push .cell.on").count())
+                 pg.locator(".push .topbar .iconbtn").last.click(); time.sleep(.2); pg.locator(".push .topbar .iconbtn").last.click(); time.sleep(.2)
              if pg.locator(".push .cell").count():
                  n0 = pg.locator(".push .cell").count(); pg.locator(".push .cell").first.click(); time.sleep(.3)
                  pg.locator(".push .selbar button.danger").click(); time.sleep(.6); shot("f_trash_confirm")
@@ -90,6 +97,11 @@ with sync_playwright() as p:
              pg.evaluate("window.FotosApp.active().setSelecting(false)"); time.sleep(.3)
              pg.locator(".push .topbar .iconbtn").last.click(); time.sleep(.6); shot("f_album_menu"); pg.locator(".sheet-bg").click(); time.sleep(.4)
              pg.locator(".push .topbar .iconbtn").first.click(); time.sleep(.6); pg.locator(".tab").nth(0).click(); time.sleep(.5)
+         elif s == "english":
+             pg.evaluate("localStorage.setItem('fpLang','en')"); pg.reload(); time.sleep(4); shot("f_en_main")
+             pg.locator(".tab").nth(1).click(); time.sleep(1.2); shot("f_en_coll")
+             pg.locator(".tab").nth(0).click(); time.sleep(.5); pg.locator(".avatar").click(); time.sleep(.6); shot("f_en_account"); pg.mouse.click(200, 100); time.sleep(.4)
+             pg.evaluate("localStorage.removeItem('fpLang')"); pg.reload(); time.sleep(3)
          elif s == "account":
              pg.locator(".avatar").click(); time.sleep(.6); shot("f_account"); pg.locator(".sheet-bg").click(); time.sleep(.4)
     finally:

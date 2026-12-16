@@ -1,6 +1,6 @@
 <?php /** @var array $_ */ ?>
 <!DOCTYPE html>
-<html lang="de" data-uid="<?php p($_['uid']); ?>" data-name="<?php p($_['name']); ?>" data-token="<?php p($_['token']); ?>" data-webroot="<?php p($_['webroot']); ?>" data-v="<?php p($_['v']); ?>">
+<html lang="<?php p(str_starts_with($_['lang'], 'de') ? 'de' : 'en'); ?>" data-lang="<?php p($_['lang']); ?>" data-uid="<?php p($_['uid']); ?>" data-name="<?php p($_['name']); ?>" data-token="<?php p($_['token']); ?>" data-webroot="<?php p($_['webroot']); ?>" data-v="<?php p($_['v']); ?>">
 <head>
 <meta charset="utf-8">
 <title>Fotos</title>

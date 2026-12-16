@@ -42,6 +42,7 @@ class PageController extends Controller {
             'js' => $this->url->linkTo('fotopwa', 'js/fotos.js') . '?v=' . $v,
             'icon' => $this->url->linkTo('fotopwa', 'img/icon-180.png') . '?v=' . $v,
             'nonce' => $this->nonce(),
+            'lang' => \OCP\Server::get(\OCP\L10N\IFactory::class)->getUserLanguage($user),
         ], TemplateResponse::RENDER_AS_BLANK);
         $csp = new ContentSecurityPolicy();
         $csp->addAllowedImageDomain('blob:');

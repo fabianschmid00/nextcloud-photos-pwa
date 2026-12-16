@@ -72,6 +72,7 @@ const ICONS = {
   tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>',
   updown: '<path d="M7 9l5-5 5 5"/><path d="M7 15l5 5 5-5"/>',
   refresh: '<path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
   ext: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>',
   more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
   check: '<path d="M20 6L9 17l-5-5"/>',
@@ -79,8 +80,14 @@ const ICONS = {
 };
 const icon = (n, cls = '') => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i ' + cls); s.innerHTML = ICONS[n]; return s; };
 
+// ---------------------------------------------------------------- i18n: German source strings, English translations (user's Nextcloud language, overridable)
+const LANG = (() => { const o = localStorage.getItem('fpLang'); if (o) return o; const l = (H.dataset.lang || navigator.language || 'en').toLowerCase(); return l.startsWith('de') ? 'de' : 'en'; })();
+H.lang = LANG;
+const EN = {"Abbrechen": "Cancel", "Teilen wird hier nicht unterstützt": "Sharing is not supported here", "Teilen fehlgeschlagen": "Sharing failed", "Foto": "photo", "Fotos": "Photos", "Teilen": "Share", "Wird vorbereitet …": "Preparing …", "Datei konnte nicht geladen werden": "Could not load the file", "Zu Album hinzufügen": "Add to album", "Neues Album": "New album", "Albumname": "Album name", "Album konnte nicht erstellt werden": "Could not create the album", "Erstellen": "Create", "Umbenennen": "Rename", "Album umbenannt": "Album renamed", "Umbenennen fehlgeschlagen": "Renaming failed", "Album umbenennen": "Rename album", "Speichern": "Save", "Album löschen": "Delete album", "Nur das Album wird gelöscht. Die Fotos bleiben in deiner Zeitleiste.": "Only the album is deleted. The photos stay in your timeline.", "Album gelöscht": "Album deleted", "Löschen fehlgeschlagen": "Deleting failed", "Wird geladen …": "Loading …", "Alle": "All", "Keine": "None", "Papierkorb": "Trash", "Tippe Fotos an, um sie auszuwählen. Gedrückt halten und ziehen wählt mehrere aus.": "Tap photos to select them. Press and hold, then drag to select several.", "Element": "item", "Elemente": "items", "Der Papierkorb ist leer": "Trash is empty", "Wiederherstellen": "Restore", "Das kann nicht rückgängig gemacht werden.": "This cannot be undone.", "Endgültig löschen": "Delete permanently", "Konnte nicht geladen werden": "Could not be loaded", "Keine Fotos": "No photos", "Favorit": "Favorite", "Info": "Info", "Löschen": "Delete", "Zu Favoriten hinzugefügt": "Added to favorites", "Aus Favoriten entfernt": "Removed from favorites", "Fehler: ": "Error: ", "In den Papierkorb verschieben?": "Move to trash?", "Du kannst das Foto in Nextcloud aus dem Papierkorb wiederherstellen.": "You can restore the photo from the trash.", "In den Papierkorb verschoben": "Moved to trash", "Original herunterladen": "Download original", "In Nextcloud Dateien zeigen": "Show in Nextcloud Files", "Details": "Details", " Uhr": "", "Ort": "Place", "Hochladen": "Upload", "Album": "Album", "Entfernen": "Remove", "Sie werden in den Nextcloud-Papierkorb verschoben.": "They will be moved to the Nextcloud trash.", "Sammlungen": "Collections", "Suche": "Search", "Fotos konnten nicht geladen werden: ": "Could not load photos: ", "Auswählen": "Select", "Laden fehlgeschlagen: ": "Loading failed: ", "Fotos hochladen": "Upload photos", "Nextcloud-App öffnen": "Open Nextcloud app", "Neu laden": "Reload", "Favoriten": "Favorites", "Videos": "Videos", "Person": "Person", "Personen": "People", "Orte": "Places", "Alben": "Albums", "+ Neu": "+ New", "Noch keine Alben": "No albums yet", "Dinge": "Things", "Personen, Orte, Alben, Dinge, Datum …": "People, places, albums, things, dates …", "Jahre": "Years", "Zur Zeitleiste springen": "Jump to timeline", "Ding": "Thing", "Datei": "file", "Dateien": "files", "Nicht angemeldet": "Not logged in", "Sprache: Deutsch": "Language: English", "{n} zu „{name}“ hinzugefügt": "{n} added to “{name}”", "{done} hochgeladen, {failed} fehlgeschlagen": "{done} uploaded, {failed} failed", "{n} hochgeladen": "{n} uploaded", "Album „{name}“ löschen?": "Delete album “{name}”?", "{n} aus dem Album entfernt": "{n} removed from the album", "{n} ausgewählt": "{n} selected", "{n} wiederhergestellt": "{n} restored", "{n} endgültig löschen?": "Delete {n} permanently?", "{n} endgültig gelöscht": "{n} permanently deleted", "Vor 1 Jahr": "1 year ago", "Vor {n} Jahren": "{n} years ago", "{n} löschen?": "Delete {n}?", "Keine Treffer für „{q}“": "No results for “{q}”", "{n} teilen": "Share {n}"};
+const T = (s, v) => { let r = LANG === 'de' ? s : (EN[s] ?? s); if (v) for (const k in v) r = r.split('{' + k + '}').join(v[k]); return r; };
+
 // ---------------------------------------------------------------- formatting (Memories stores local time as UTC epoch)
-const fmt = (o) => new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', ...o });
+const fmt = (o) => new Intl.DateTimeFormat(LANG === 'de' ? 'de-DE' : (navigator.language.startsWith('en') ? navigator.language : 'en-GB'), { timeZone: 'UTC', ...o });
 const F = {
   dayH: fmt({ weekday: 'short', day: 'numeric', month: 'short' }), dayHY: fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
   month: fmt({ month: 'long', year: 'numeric' }), monthS: fmt({ month: 'short', year: 'numeric' }),
@@ -93,7 +100,7 @@ const todayId = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFu
 const monthKey = id => { const d = dayDate(id); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
 const dur = s => { s = Math.round(s || 0); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
 const size = b => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
-const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const plural = (n, one, many) => n + ' ' + (n === 1 ? T(one) : (LANG === 'de' ? many : (many === 'Fotos' ? 'photos' : T(many))));
 
 // ---------------------------------------------------------------- network
 async function refreshToken() {
@@ -102,7 +109,7 @@ async function refreshToken() {
 }
 async function api(url, opts = {}, retry = true) {
   const r = await fetch(url, { credentials: 'same-origin', ...opts, headers: { requesttoken: TOKEN, 'OCS-APIRequest': 'true', ...(opts.headers || {}) } });
-  if (r.status === 401) { location.reload(); throw new Error('Nicht angemeldet'); }
+  if (r.status === 401) { location.reload(); throw new Error(T('Nicht angemeldet')); }
   if (r.status === 412 && retry) { await refreshToken(); return api(url, opts, false); }
   if (!r.ok && !opts.allow?.includes(r.status)) throw new Error('HTTP ' + r.status);
   return r;
@@ -153,7 +160,7 @@ function sheet({ title, text, actions = [], content, onClose }) {
 const confirmSheet = (title, text, label, danger = true) => new Promise(res => {
   // the confirm button sets the result before closing (sheet() closes before onClick otherwise, which resolved false)
   let v = false;
-  const s = sheet({ title, text, onClose: () => res(v), actions: [{ label, danger, primary: !danger, icon: danger ? 'trash' : 'check', keep: true, onClick: () => { v = true; s.close(); } }, { label: 'Abbrechen' }] });
+  const s = sheet({ title, text, onClose: () => res(v), actions: [{ label, danger, primary: !danger, icon: danger ? 'trash' : 'check', keep: true, onClick: () => { v = true; s.close(); } }, { label: T('Abbrechen') }] });
 });
 
 // ---------------------------------------------------------------- actions on photos
@@ -180,22 +187,22 @@ async function fetchFile(p) {
  *  if that takes too long iOS rejects share() without a fresh tap, so we then offer a "Teilen" button. */
 async function sharePhotos(photos) {
   if (!photos.length) return;
-  if (!navigator.canShare) { toast('Teilen wird hier nicht unterstützt'); return; }
+  if (!navigator.canShare) { toast(T('Teilen wird hier nicht unterstützt')); return; }
   let files = null, s = null;
-  const doShare = async () => { try { await navigator.share({ files }); } catch (e) { if (e.name !== 'AbortError') toast('Teilen fehlgeschlagen'); } };
+  const doShare = async () => { try { await navigator.share({ files }); } catch (e) { if (e.name !== 'AbortError') toast(T('Teilen fehlgeschlagen')); } };
   const offerButton = (label) => {
     const act = { label, icon: 'share', primary: true, onClick: doShare };
-    s = sheet({ title: photos.length > 1 ? plural(photos.length, 'Foto', 'Fotos') + ' teilen' : 'Teilen', actions: [act, { label: 'Abbrechen' }] });
+    s = sheet({ title: photos.length > 1 ? T('{n} teilen', { n: plural(photos.length, 'Foto', 'Fotos') }) : T('Teilen'), actions: [act, { label: T('Abbrechen') }] });
     act.el.disabled = !files; return act;
   };
   let act = null;
-  const slow = setTimeout(() => { act = offerButton('Wird vorbereitet …'); }, 900);
-  try { files = await Promise.all(photos.map(fetchFile)); } catch (e) { clearTimeout(slow); s?.close(); toast('Datei konnte nicht geladen werden'); return; }
+  const slow = setTimeout(() => { act = offerButton(T('Wird vorbereitet …')); }, 900);
+  try { files = await Promise.all(photos.map(fetchFile)); } catch (e) { clearTimeout(slow); s?.close(); toast(T('Datei konnte nicht geladen werden')); return; }
   clearTimeout(slow);
-  if (act) { act.el.disabled = false; act.el.lastChild.textContent = 'Teilen'; return; }
+  if (act) { act.el.disabled = false; act.el.lastChild.textContent = T('Teilen'); return; }
   try { await navigator.share({ files }); } catch (e) {
-    if (e.name === 'NotAllowedError') offerButton('Teilen'); // iOS needs a fresh tap
-    else if (e.name !== 'AbortError') toast('Teilen fehlgeschlagen');
+    if (e.name === 'NotAllowedError') offerButton(T('Teilen')); // iOS needs a fresh tap
+    else if (e.name !== 'AbortError') toast(T('Teilen fehlgeschlagen'));
   }
 }
 let albumsCache = null;
@@ -216,18 +223,18 @@ async function addToAlbum(photos) {
       const r = await api(davPath(i.filename), { method: 'COPY', headers: { Destination: location.origin + `${DAV}/photos/${encodeURIComponent(UID)}/albums/${encodeURIComponent(name)}/${encodeURIComponent(i.basename)}` }, allow: [409, 412] });
       if (r.ok) n++;
     }
-    toast(`${plural(n, 'Foto', 'Fotos')} zu „${name}“ hinzugefügt`);
+    toast(T('{n} zu „{name}“ hinzugefügt', { n: plural(n, 'Foto', 'Fotos'), name }));
     loadAlbums(true); App.collectionsDirty = true;
   };
   const content = h('div');
-  const s = sheet({ title: 'Zu Album hinzufügen', content });
-  content.append(h('button', { class: 'act primary', onclick: () => { s.close(); newAlbumSheet(pick); } }, icon('plus'), 'Neues Album'));
+  const s = sheet({ title: T('Zu Album hinzufügen'), content });
+  content.append(h('button', { class: 'act primary', onclick: () => { s.close(); newAlbumSheet(pick); } }, icon('plus'), T('Neues Album')));
   for (const a of albums) content.append(h('button', { class: 'act', onclick: () => { s.close(); pick(a.name); } }, icon('album'), a.name));
 }
 function newAlbumSheet(after) {
-  const inp = h('input', { class: 'txt', placeholder: 'Albumname', enterkeyhint: 'done' });
-  const go = async () => { const n = inp.value.trim(); if (!n) return; s.close(); try { await createAlbum(n); await after?.(n); App.collectionsDirty = true; App.collections?.render(); } catch (e) { toast('Album konnte nicht erstellt werden'); } };
-  const s = sheet({ title: 'Neues Album', content: inp, actions: [{ label: 'Erstellen', icon: 'check', primary: true, onClick: go, keep: true }, { label: 'Abbrechen' }] });
+  const inp = h('input', { class: 'txt', placeholder: T('Albumname'), enterkeyhint: 'done' });
+  const go = async () => { const n = inp.value.trim(); if (!n) return; s.close(); try { await createAlbum(n); await after?.(n); App.collectionsDirty = true; App.collections?.render(); } catch (e) { toast(T('Album konnte nicht erstellt werden')); } };
+  const s = sheet({ title: T('Neues Album'), content: inp, actions: [{ label: T('Erstellen'), icon: 'check', primary: true, onClick: go, keep: true }, { label: T('Abbrechen') }] });
   inp.onkeydown = e => { if (e.key === 'Enter') go(); };
   setTimeout(() => inp.focus(), 300);
 }
@@ -257,7 +264,7 @@ async function upload(files) {
     bar(done / files.length);
   }
   App.progress(false);
-  toast(failed ? `${done} hochgeladen, ${failed} fehlgeschlagen` : `${plural(done, 'Datei', 'Dateien')} hochgeladen`);
+  toast(failed ? T('{done} hochgeladen, {failed} fehlgeschlagen', { done, failed }) : T('{n} hochgeladen', { n: plural(done, 'Datei', 'Dateien') }));
   App.main.reload();
 }
 function pickUpload() {
@@ -270,7 +277,7 @@ function pickUpload() {
 const albumUrl = (name) => `${DAV}/photos/${encodeURIComponent(UID)}/albums/${encodeURIComponent(name)}`;
 function albumMenu(a, titleEl) {
   sheet({ title: a.name, actions: [
-    { label: 'Umbenennen', icon: 'file', onClick: () => {
+    { label: T('Umbenennen'), icon: 'file', onClick: () => {
       const inp = h('input', { class: 'txt', value: a.name, enterkeyhint: 'done' });
       const go = async () => {
         const n = inp.value.trim(); if (!n || n === a.name) { s.close(); return; }
@@ -279,17 +286,17 @@ function albumMenu(a, titleEl) {
           await api(albumUrl(a.name), { method: 'MOVE', headers: { Destination: location.origin + albumUrl(n) } });
           a.name = n; a.cluster_id = UID + '/' + n; titleEl.textContent = n;
           const top = App.stack[App.stack.length - 1]; if (top && top.album === a) top.tl.query = `albums=${encodeURIComponent(a.cluster_id)}`;
-          loadAlbums(true); App.collectionsDirty = true; App.collections?.render(); toast('Album umbenannt');
-        } catch (e) { toast('Umbenennen fehlgeschlagen'); }
+          loadAlbums(true); App.collectionsDirty = true; App.collections?.render(); toast(T('Album umbenannt'));
+        } catch (e) { toast(T('Umbenennen fehlgeschlagen')); }
       };
-      const s = sheet({ title: 'Album umbenennen', content: inp, actions: [{ label: 'Speichern', icon: 'check', primary: true, keep: true, onClick: go }, { label: 'Abbrechen' }] });
+      const s = sheet({ title: T('Album umbenennen'), content: inp, actions: [{ label: T('Speichern'), icon: 'check', primary: true, keep: true, onClick: go }, { label: T('Abbrechen') }] });
       inp.onkeydown = e => { if (e.key === 'Enter') go(); };
       setTimeout(() => { inp.focus(); inp.select(); }, 300);
     } },
-    { label: 'Album löschen', icon: 'trash', danger: true, onClick: async () => {
-      if (!await confirmSheet(`Album „${a.name}“ löschen?`, 'Nur das Album wird gelöscht. Die Fotos bleiben in deiner Zeitleiste.', 'Album löschen')) return;
-      try { await api(albumUrl(a.name), { method: 'DELETE' }); App.pop(); loadAlbums(true); App.collectionsDirty = true; App.collections?.render(); toast('Album gelöscht'); }
-      catch (e) { toast('Löschen fehlgeschlagen'); }
+    { label: T('Album löschen'), icon: 'trash', danger: true, onClick: async () => {
+      if (!await confirmSheet(T('Album „{name}“ löschen?', { name: a.name }), T('Nur das Album wird gelöscht. Die Fotos bleiben in deiner Zeitleiste.'), T('Album löschen'))) return;
+      try { await api(albumUrl(a.name), { method: 'DELETE' }); App.pop(); loadAlbums(true); App.collectionsDirty = true; App.collections?.render(); toast(T('Album gelöscht')); }
+      catch (e) { toast(T('Löschen fehlgeschlagen')); }
     } },
   ] });
 }
@@ -303,26 +310,26 @@ async function removeFromAlbum(entry) {
   entry.tl.setSelecting(false);
   entry.tl.removePhotos(ps.slice(0, n));
   loadAlbums(true); App.collectionsDirty = true;
-  toast(`${plural(n, 'Foto', 'Fotos')} aus dem Album entfernt`);
+  toast(T('{n} aus dem Album entfernt', { n: plural(n, 'Foto', 'Fotos') }));
 }
 
 // ---------------------------------------------------------------- Papierkorb (restore or delete for good)
 async function openTrash() {
   const view = h('div', { class: 'view push enter' });
   const sc = h('div', { class: 'scroller' });
-  const sub = h('div', { class: 'sub' }, 'Wird geladen …');
-  const allBtn = h('button', { class: 'iconbtn', style: 'width:auto;padding:0 12px;font-weight:600;color:var(--accent)' }, 'Alle');
-  const topbar = h('div', { class: 'topbar', style: 'padding-left:calc(4px + var(--sal))' }, h('button', { class: 'iconbtn', onclick: () => App.pop() }, icon('back')), h('div', { class: 'ttl' }, h('h1', null, 'Papierkorb'), sub), allBtn);
+  const sub = h('div', { class: 'sub' }, T('Wird geladen …'));
+  const allBtn = h('button', { class: 'iconbtn', style: 'width:auto;padding:0 12px;font-weight:600;color:var(--accent)' }, T('Alle'));
+  const topbar = h('div', { class: 'topbar', style: 'padding-left:calc(4px + var(--sal))' }, h('button', { class: 'iconbtn', onclick: () => App.pop() }, icon('back')), h('div', { class: 'ttl' }, h('h1', null, T('Papierkorb')), sub), allBtn);
   const grid = h('div', { class: 'tl-grid', style: 'grid-template-columns:repeat(4,1fr);grid-auto-rows:calc((100vw - 6px) / 4)' });
   const bar = h('div', { class: 'selbar' });
-  sc.append(h('div', { class: 'pad-top', style: 'height:calc(var(--topbar-h) + var(--sat) + 6px)' }), h('p', { style: 'margin:0 16px 12px;color:var(--text2);font-size:14px' }, 'Tippe Fotos an, um sie wiederherzustellen oder endgültig zu löschen.'), grid, h('div', { style: 'height:calc(var(--tabbar-h) + var(--sab) + 20px)' }));
+  sc.append(h('div', { class: 'pad-top', style: 'height:calc(var(--topbar-h) + var(--sat) + 6px)' }), h('p', { style: 'margin:0 16px 12px;color:var(--text2);font-size:14px' }, T('Tippe Fotos an, um sie auszuwählen. Gedrückt halten und ziehen wählt mehrere aus.')), grid, h('div', { style: 'height:calc(var(--tabbar-h) + var(--sab) + 20px)' }));
   view.append(sc, topbar, bar);
   $('#app').insertBefore(view, App.tabbar);
   App.tabbar.classList.add('hide');
   requestAnimationFrame(() => requestAnimationFrame(() => view.classList.remove('enter')));
   let items = [];
   const sel = new Set();
-  const upd = () => { bar.classList.toggle('show', sel.size > 0); allBtn.textContent = sel.size && sel.size === items.length ? 'Keine' : 'Alle'; sub.textContent = sel.size ? `${sel.size} ausgewählt` : plural(items.length, 'Element', 'Elemente'); };
+  const upd = () => { bar.classList.toggle('show', sel.size > 0); allBtn.textContent = sel.size && sel.size === items.length ? T('Keine') : T('Alle'); sub.textContent = sel.size ? T('{n} ausgewählt', { n: sel.size }) : plural(items.length, 'Element', 'Elemente'); };
   const tl = { setSelecting() { sel.clear(); for (const c of grid.children) c.classList.remove('on'); upd(); }, selected: () => [], photosChanged() {}, removePhotos() {} };
   App.stack.push({ view, tl, topbar });
   App.edgeSwipe(view, () => App.pop());
@@ -332,12 +339,32 @@ async function openTrash() {
       const img = h('img', { alt: '', decoding: 'async', loading: 'lazy' }); img.onload = () => img.classList.add('ld');
       img.src = `${WEB}/index.php/apps/files_trashbin/preview?fileId=${it.fileid}&x=256&y=256&a=0`;
       const c = h('div', { class: 'cell' }, img, it.mimetype.startsWith('video/') ? h('div', { class: 'badge' }, icon('play', 'fill')) : null, h('div', { class: 'sel', style: 'display:block' }));
-      c.onclick = () => { if (sel.has(it)) sel.delete(it); else sel.add(it); c.classList.toggle('on', sel.has(it)); upd(); };
+      c.onclick = () => { if (suppress) { suppress = false; return; } setSel(c, !sel.has(it)); upd(); };
       c._it = it; grid.append(c);
     }
-    if (!items.length) grid.replaceWith(h('div', { class: 'empty' }, icon('trash'), h('div', null, 'Der Papierkorb ist leer')));
+    if (!items.length) grid.replaceWith(h('div', { class: 'empty' }, icon('trash'), h('div', null, T('Der Papierkorb ist leer'))));
     upd();
   };
+  // press and hold, then drag across cells to select (or deselect) several, like in the timeline
+  let suppress = false, lp = null;
+  const setSel = (c, on) => { if (on) sel.add(c._it); else sel.delete(c._it); c.classList.toggle('on', on); };
+  const cellAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest('.cell'); };
+  sc.addEventListener('pointerdown', e => {
+    const c = e.target.closest('.cell'); if (!c || !c._it) return;
+    lp = { x: e.clientX, y: e.clientY, fired: false, t: setTimeout(() => { lp.fired = true; suppress = true; lp.mode = !sel.has(c._it); setSel(c, lp.mode); lp.last = c; upd(); navigator.vibrate?.(10); }, 380) };
+  });
+  const lpCancel = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+  const dragTo = (x, y) => { const c = cellAt(x, y); if (c && c._it && c !== lp.last) { setSel(c, lp.mode); lp.last = c; upd(); } };
+  sc.addEventListener('pointermove', e => { if (!lp) return; if (!lp.fired) { if (Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) lpCancel(); return; } if (e.pointerType === 'mouse') dragTo(e.clientX, e.clientY); });
+  sc.addEventListener('pointerup', () => { if (lp && lp.fired) setTimeout(() => { suppress = false; }, 400); lpCancel(); });
+  sc.addEventListener('pointercancel', () => { if (lp && !lp.fired) lpCancel(); });
+  sc.addEventListener('touchmove', e => {
+    if (!lp || !lp.fired) return; e.preventDefault();
+    const t = e.touches[0]; dragTo(t.clientX, t.clientY);
+    const r = sc.getBoundingClientRect(); if (t.clientY < r.top + 120) sc.scrollTop -= 12; else if (t.clientY > r.bottom - 120) sc.scrollTop += 12;
+  }, { passive: false });
+  sc.addEventListener('touchend', () => { if (lp && lp.fired) { setTimeout(() => { suppress = false; }, 400); clearTimeout(lp.t); lp = null; } });
+  sc.addEventListener('contextmenu', e => e.preventDefault());
   allBtn.onclick = () => { const all = sel.size !== items.length; sel.clear(); if (all) items.forEach(i => sel.add(i)); for (const c of grid.children) c.classList.toggle('on', sel.has(c._it)); upd(); };
   const run = async (fn, okMsg) => {
     const list = [...sel]; let n = 0; const bar2 = App.progress(true);
@@ -347,13 +374,13 @@ async function openTrash() {
   const seg = p => p.split('/').map(encodeURIComponent).join('/');
   bar.append(
     h('button', { onclick: () => run(it => api(DAV + seg(it.trash_path), { method: 'MOVE', headers: { Destination: location.origin + `${DAV}/trashbin/${encodeURIComponent(UID)}/restore/${encodeURIComponent(it.trash_path.split('/').pop())}` } }),
-      n => { App.main.reload().catch(() => {}); return `${plural(n, 'Element', 'Elemente')} wiederhergestellt`; }) }, icon('refresh'), 'Wiederherstellen'),
+      n => { App.main.reload().catch(() => {}); return T('{n} wiederhergestellt', { n: plural(n, 'Element', 'Elemente') }); }) }, icon('refresh'), T('Wiederherstellen')),
     h('button', { class: 'danger', onclick: async () => {
-      if (!await confirmSheet(`${plural(sel.size, 'Element', 'Elemente')} endgültig löschen?`, 'Das kann nicht rückgängig gemacht werden.', 'Endgültig löschen')) return;
-      run(it => api(DAV + seg(it.trash_path), { method: 'DELETE' }), n => `${plural(n, 'Element', 'Elemente')} endgültig gelöscht`);
-    } }, icon('trash'), 'Endgültig löschen'));
+      if (!await confirmSheet(T('{n} endgültig löschen?', { n: plural(sel.size, 'Element', 'Elemente') }), T('Das kann nicht rückgängig gemacht werden.'), T('Endgültig löschen'))) return;
+      run(it => api(DAV + seg(it.trash_path), { method: 'DELETE' }), n => T('{n} endgültig gelöscht', { n: plural(n, 'Element', 'Elemente') }));
+    } }, icon('trash'), T('Endgültig löschen')));
   try { items = (await getJSON(API + '/trash/list')).sort((a, b) => b.deletion_time - a.deletion_time); render(); }
-  catch (e) { sub.textContent = 'Konnte nicht geladen werden'; }
+  catch (e) { sub.textContent = T('Konnte nicht geladen werden'); }
 }
 
 // ================================================================ Timeline (virtualized photo grid)
@@ -422,7 +449,7 @@ class Timeline {
     for (const [, el] of this.rendered) el.remove();
     this.rendered.clear();
     if (!this.days.length && this.loaded && !this.emptyEl) {
-      this.emptyEl = h('div', { class: 'empty' }, icon('photos'), h('div', null, this.opts.emptyText || 'Keine Fotos'));
+      this.emptyEl = h('div', { class: 'empty' }, icon('photos'), h('div', null, this.opts.emptyText || T('Keine Fotos')));
       this.inner.append(this.emptyEl);
     } else if (this.days.length && this.emptyEl) { this.emptyEl.remove(); this.emptyEl = null; }
     if (anchor) this.sc.scrollTop = anchor.day.y + this.inner.offsetTop + anchor.off * (anchor.day.h);
@@ -656,7 +683,7 @@ class Timeline {
       const photos = ds.flatMap(d => d.photos || []).filter(p => !p.isvideo || true);
       if (!photos.length) continue;
       const n = now.getFullYear() - y;
-      const label = n === 1 ? 'Vor 1 Jahr' : `Vor ${n} Jahren`;
+      const label = n === 1 ? T('Vor 1 Jahr') : T('Vor {n} Jahren', { n });
       const pick = photos.slice().sort((a, b) => (b.w * b.h > 0) - (a.w * a.h > 0))[Math.floor(photos.length / 2)] || photos[0];
       const card = h('button', { class: 'mem-card', onclick: () => App.story(photos, label, F.full.format(dayDate(ds[0].dayid))) },
         h('img', { src: preview(pick, 1024, false), alt: '', decoding: 'async', style: 'object-fit:cover' }), h('span', null, label));
@@ -740,12 +767,12 @@ class Viewer {
     this.live = h('div', { class: 'live-badge' }, h('i'), 'LIVE');
     this.top = h('div', { class: 'v-top' }, h('button', { class: 'iconbtn', onclick: () => this.close() }, icon('back')), this.when, this.live,
       h('button', { class: 'iconbtn', onclick: () => this.more() }, icon('more')));
-    this.favBtn = h('button', { onclick: () => this.toggleFav() }, icon('star'), 'Favorit');
+    this.favBtn = h('button', { onclick: () => this.toggleFav() }, icon('star'), T('Favorit'));
     this.bot = h('div', { class: 'v-bot' },
-      h('button', { onclick: () => sharePhotos([this.p]) }, icon('share'), 'Teilen'),
+      h('button', { onclick: () => sharePhotos([this.p]) }, icon('share'), T('Teilen')),
       this.favBtn,
-      h('button', { onclick: () => this.showInfo() }, icon('info'), 'Info'),
-      h('button', { onclick: () => this.del() }, icon('trash'), 'Löschen'));
+      h('button', { onclick: () => this.showInfo() }, icon('info'), T('Info')),
+      h('button', { onclick: () => this.del() }, icon('trash'), T('Löschen')));
     this.vc = h('div', { class: 'v-vc' });
     this.vcTime = h('span', null, '0:00'); this.vcSeek = h('input', { type: 'range', min: 0, max: 1000, value: 0 }); this.vcDur = h('span', null, '0:00');
     this.vcMute = h('button', { class: 'iconbtn', onclick: () => { const v = this.video(); if (v) { v.muted = !v.muted; this.vcMute.replaceChildren(icon(v.muted ? 'mute' : 'vol')); } } }, icon('vol'));
@@ -1056,41 +1083,41 @@ class Viewer {
   }
   async toggleFav() {
     const p = this.p, on = !p.isfavorite;
-    try { await setFavorite([p], on); this.updateChrome(); toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt', 1500); } catch (e) { toast('Fehler: ' + e.message); }
+    try { await setFavorite([p], on); this.updateChrome(); toast(on ? T('Zu Favoriten hinzugefügt') : T('Aus Favoriten entfernt'), 1500); } catch (e) { toast(T('Fehler: ') + e.message); }
   }
   async del() {
     const p = this.p;
-    if (!await confirmSheet('In den Papierkorb verschieben?', 'Du kannst das Foto in Nextcloud aus dem Papierkorb wiederherstellen.', 'Löschen')) return;
+    if (!await confirmSheet(T('In den Papierkorb verschieben?'), T('Du kannst das Foto in Nextcloud aus dem Papierkorb wiederherstellen.'), T('Löschen'))) return;
     try {
       const next = (await this.src.photoAt(this.idx + 1)) ? 1 : (await this.src.photoAt(this.idx - 1)) ? -1 : 0;
       await deletePhotos([p]);
-      toast('In den Papierkorb verschoben', 1800);
+      toast(T('In den Papierkorb verschoben'), 1800);
       if (!next || !this.src.total) { this.close(); return; }
       if (next === 1) this.idx -= 1; // list shrank: next photo now has our old index
       this.slides[1]._p = null; this.stopVideo(this.slides[1]);
       const target = await this.src.photoAt(this.idx + next);
       this.idx += next; this.p = target;
       await this.fill(this.slides[1], target, true); this.updateChrome(); this.loadNeighbors();
-    } catch (e) { toast('Löschen fehlgeschlagen'); }
+    } catch (e) { toast(T('Löschen fehlgeschlagen')); }
   }
   more() {
     const p = this.p;
     sheet({ actions: [
-      { label: 'Zu Album hinzufügen', icon: 'album', onClick: () => addToAlbum([p]) },
-      { label: 'Original herunterladen', icon: 'download', onClick: () => { const a = h('a', { href: `${streamUrl(p)}?attachment=1`, download: '' }); a.click(); } },
-      { label: 'In Nextcloud Dateien zeigen', icon: 'ext', onClick: async () => { const i = await info(p); location.href = `${WEB}/index.php/apps/files/?dir=${encodeURIComponent(i.filename.replace(/\/[^/]*$/, '') || '/')}&scrollto=${encodeURIComponent(i.basename)}`; } },
+      { label: T('Zu Album hinzufügen'), icon: 'album', onClick: () => addToAlbum([p]) },
+      { label: T('Original herunterladen'), icon: 'download', onClick: () => { const a = h('a', { href: `${streamUrl(p)}?attachment=1`, download: '' }); a.click(); } },
+      { label: T('In Nextcloud Dateien zeigen'), icon: 'ext', onClick: async () => { const i = await info(p); location.href = `${WEB}/index.php/apps/files/?dir=${encodeURIComponent(i.filename.replace(/\/[^/]*$/, '') || '/')}&scrollto=${encodeURIComponent(i.basename)}`; } },
     ] });
   }
   async showInfo() {
     const p = this.p, box = this.infoEl;
     box.classList.add('show');
-    box.replaceChildren(h('div', { class: 'grab' }), h('h3', null, 'Details'), h('div', { class: 'irow' }, icon('clock'), h('div', null, 'Wird geladen …')));
-    let i; try { i = await info(p); } catch (e) { box.lastChild.lastChild.textContent = 'Konnte nicht geladen werden'; return; }
+    box.replaceChildren(h('div', { class: 'grab' }), h('h3', null, T('Details')), h('div', { class: 'irow' }, icon('clock'), h('div', null, T('Wird geladen …'))));
+    let i; try { i = await info(p); } catch (e) { box.lastChild.lastChild.textContent = T('Konnte nicht geladen werden'); return; }
     if (this.p !== p) return;
     const ex = i.exif || {};
     const d = new Date((i.datetaken || p.epoch) * 1000);
-    const rows = [h('div', { class: 'grab' }), h('h3', null, 'Details')];
-    rows.push(h('div', { class: 'irow' }, icon('cal'), h('div', null, h('b', null, F.long.format(d)), h('small', null, F.time.format(d) + ' Uhr'))));
+    const rows = [h('div', { class: 'grab' }), h('h3', null, T('Details'))];
+    rows.push(h('div', { class: 'irow' }, icon('cal'), h('div', null, h('b', null, F.long.format(d)), h('small', null, F.time.format(d) + T(' Uhr')))));
     const cam = [ex.Make, ex.Model].filter(Boolean).join(' ').replace(/^(\w+) \1/i, '$1');
     if (cam) {
       const bits = [ex.FNumber && 'ƒ/' + (+ex.FNumber).toFixed(1), ex.ExposureTime && (ex.ExposureTime < 1 ? '1/' + Math.round(1 / ex.ExposureTime) : ex.ExposureTime) + ' s', ex.FocalLength && Math.round(ex.FocalLength) + ' mm', ex.ISO && 'ISO ' + ex.ISO].filter(Boolean);
@@ -1100,7 +1127,7 @@ class Viewer {
     rows.push(h('div', { class: 'irow' }, icon(p.isvideo ? 'video' : 'file'), h('div', null, h('b', null, i.basename || ''), h('small', null, [mp, i.size && size(i.size), p.isvideo && p.video_duration && dur(p.video_duration)].filter(Boolean).join(' · ')))));
     const lat = +ex.GPSLatitude, lon = +ex.GPSLongitude;
     if (i.address || (lat && lon)) {
-      const loc = h('div', null, h('b', null, i.address || 'Ort'), h('small', null, lat && lon ? lat.toFixed(5) + ', ' + lon.toFixed(5) : ''));
+      const loc = h('div', null, h('b', null, i.address || T('Ort')), h('small', null, lat && lon ? lat.toFixed(5) + ', ' + lon.toFixed(5) : ''));
       rows.push(h('div', { class: 'irow' }, icon('pin'), loc));
       if (lat && lon && isFinite(lat) && isFinite(lon)) rows.push(this.miniMap(lat, lon));
     }
@@ -1161,6 +1188,14 @@ function story(photos, title, sub) {
 }
 
 // ================================================================ App shell
+/** open the Nextcloud iOS/Android app (URL scheme); fall back to the web UI if it is not installed */
+function openNextcloudApp() {
+  let left = false;
+  const onHide = () => { if (document.hidden) left = true; };
+  document.addEventListener('visibilitychange', onHide);
+  location.href = 'nextcloud://';
+  setTimeout(() => { document.removeEventListener('visibilitychange', onHide); if (!left && !document.hidden) location.href = WEB + '/index.php/apps/files/'; }, 1500);
+}
 const App = {
   tabs: {}, stack: [],
   init() {
@@ -1170,34 +1205,34 @@ const App = {
     const vPhotos = h('div', { class: 'view' });
     const sc = h('div', { class: 'scroller' });
     vPhotos.append(sc);
-    const upBtn = h('button', { class: 'iconbtn', onclick: pickUpload, 'aria-label': 'Hochladen' }, icon('upload'));
+    const upBtn = h('button', { class: 'iconbtn', onclick: pickUpload, 'aria-label': T('Hochladen') }, icon('upload'));
     const avatar = h('button', { class: 'avatar', onclick: () => this.account() }, (UNAME || '?').trim()[0].toUpperCase());
-    this.titleEl = h('h1', null, 'Fotos');
+    this.titleEl = h('h1', null, T('Fotos'));
     this.topbar = h('div', { class: 'topbar' }, this.titleEl, upBtn, avatar);
     this.selTop = null;
     this.tabbar = h('div', { class: 'tabbar' });
     this.selbar = h('div', { class: 'selbar' },
-      h('button', { onclick: () => sharePhotos(this.active().selected()) }, icon('share'), 'Teilen'),
-      h('button', { onclick: () => addToAlbum(this.active().selected()) }, icon('album'), 'Album'),
-      this.rmAlbumBtn = h('button', { style: 'display:none', onclick: () => removeFromAlbum(this.stack[this.stack.length - 1]) }, icon('x'), 'Entfernen'),
-      h('button', { onclick: async () => { const ps = this.active().selected(); const on = ps.some(p => !p.isfavorite); await setFavorite(ps, on); toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'); this.active().setSelecting(false); } }, icon('star'), 'Favorit'),
-      h('button', { class: 'danger', onclick: async () => { const ps = this.active().selected(); if (!await confirmSheet(`${plural(ps.length, 'Element', 'Elemente')} löschen?`, 'Sie werden in den Nextcloud-Papierkorb verschoben.', 'Löschen')) return; try { await deletePhotos(ps); toast('In den Papierkorb verschoben'); } catch (e) { toast('Löschen fehlgeschlagen'); } this.active().setSelecting(false); } }, icon('trash'), 'Löschen'));
+      h('button', { onclick: () => sharePhotos(this.active().selected()) }, icon('share'), T('Teilen')),
+      h('button', { onclick: () => addToAlbum(this.active().selected()) }, icon('album'), T('Album')),
+      this.rmAlbumBtn = h('button', { style: 'display:none', onclick: () => removeFromAlbum(this.stack[this.stack.length - 1]) }, icon('x'), T('Entfernen')),
+      h('button', { onclick: async () => { const ps = this.active().selected(); const on = ps.some(p => !p.isfavorite); await setFavorite(ps, on); toast(on ? T('Zu Favoriten hinzugefügt') : T('Aus Favoriten entfernt')); this.active().setSelecting(false); } }, icon('star'), T('Favorit')),
+      h('button', { class: 'danger', onclick: async () => { const ps = this.active().selected(); if (!await confirmSheet(T('{n} löschen?', { n: plural(ps.length, 'Element', 'Elemente') }), T('Sie werden in den Nextcloud-Papierkorb verschoben.'), T('Löschen'))) return; try { await deletePhotos(ps); toast(T('In den Papierkorb verschoben')); } catch (e) { toast(T('Löschen fehlgeschlagen')); } this.active().setSelecting(false); } }, icon('trash'), T('Löschen')));
     app.append(vPhotos, this.topbar, this.tabbar, this.selbar, h('div', { class: 'scrim' }));
     sc.append(h('div', { class: 'pad-top' }));
     this.main = new Timeline(sc, '', { memories: true, onScroll: st => this.onScroll(st), onSelect: (n, on) => this.onSelect(n, on) });
     sc.append(h('div', { class: 'pad-bot' }));
     this.pullToRefresh(sc, () => this.main.reload());
-    this.tabs.photos = { view: vPhotos, title: 'Fotos', tl: this.main };
+    this.tabs.photos = { view: vPhotos, title: T('Fotos'), tl: this.main };
     // --- collections + search tabs (built lazily)
-    this.tabs.collections = { view: h('div', { class: 'view hidden' }), title: 'Sammlungen' };
-    this.tabs.search = { view: h('div', { class: 'view hidden' }), title: 'Suche' };
+    this.tabs.collections = { view: h('div', { class: 'view hidden' }), title: T('Sammlungen') };
+    this.tabs.search = { view: h('div', { class: 'view hidden' }), title: T('Suche') };
     app.insertBefore(this.tabs.collections.view, this.topbar); app.insertBefore(this.tabs.search.view, this.topbar);
-    for (const [k, lbl, ic] of [['photos', 'Fotos', 'photos'], ['collections', 'Sammlungen', 'collections'], ['search', 'Suche', 'search']]) {
+    for (const [k, lbl, ic] of [['photos', T('Fotos'), 'photos'], ['collections', T('Sammlungen'), 'collections'], ['search', T('Suche'), 'search']]) {
       const b = h('button', { class: 'tab', onclick: () => this.tab(k) }, h('div', { class: 'pill' }, icon(ic)), lbl);
       this.tabs[k].btn = b; this.tabbar.append(b);
     }
     this.tab('photos');
-    this.main.load().catch(e => toast('Fotos konnten nicht geladen werden: ' + e.message, 5000));
+    this.main.load().catch(e => toast(T('Fotos konnten nicht geladen werden: ') + e.message, 5000));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       this.checkUpdate();
@@ -1239,7 +1274,7 @@ const App = {
     const top = this.stack.length ? this.stack[this.stack.length - 1].topbar : this.topbar;
     if (on) {
       if (!top._sel) { top._sel = h('div', { class: 'topbar', style: 'z-index:24;background:var(--surface)' }, h('button', { class: 'iconbtn', onclick: () => this.active().setSelecting(false) }, icon('x')), h('h1', { style: 'margin-left:6px' })); top.parentElement.append(top._sel); }
-      top._sel.lastChild.textContent = n ? `${n} ausgewählt` : 'Auswählen';
+      top._sel.lastChild.textContent = n ? T('{n} ausgewählt', { n }) : T('Auswählen');
     } else if (top._sel) { top._sel.remove(); top._sel = null; }
   },
   openViewer(tl, p) { this.viewer.show(tl, p); },
@@ -1261,7 +1296,7 @@ const App = {
       opts.album ? h('button', { class: 'iconbtn', onclick: () => albumMenu(opts.album, titleEl) }, icon('more')) : null);
     view.append(sc, topbar);
     sc.append(h('div', { class: 'pad-top', style: 'height:calc(var(--topbar-h) + var(--sat) + 6px)' }));
-    const tl = new Timeline(sc, query, { emptyText: 'Keine Fotos', onCount: n => { subEl.textContent = plural(n, 'Element', 'Elemente'); }, onSelect: (n, on) => this.onSelect(n, on), fsBottom: 20 });
+    const tl = new Timeline(sc, query, { emptyText: T('Keine Fotos'), onCount: n => { subEl.textContent = plural(n, 'Element', 'Elemente'); }, onSelect: (n, on) => this.onSelect(n, on), fsBottom: 20 });
     sc.append(h('div', { class: 'pad-bot', style: 'height:calc(var(--sab) + 20px)' }));
     $('#app').insertBefore(view, this.tabbar);
     this.tabbar.classList.add('hide');
@@ -1269,7 +1304,7 @@ const App = {
     const entry = { view, tl, topbar, album: opts.album };
     this.stack.push(entry);
     this.edgeSwipe(view, () => this.pop());
-    tl.load().catch(e => toast('Laden fehlgeschlagen: ' + e.message));
+    tl.load().catch(e => toast(T('Laden fehlgeschlagen: ') + e.message));
   },
   pop() {
     const e = this.stack.pop(); if (!e) return;
@@ -1303,10 +1338,10 @@ const App = {
   },
   account() {
     sheet({ title: UNAME, text: location.host, actions: [
-      { label: 'Fotos hochladen', icon: 'upload', onClick: pickUpload },
-      { label: 'Memories (klassische Ansicht)', icon: 'ext', onClick: () => { location.href = WEB + '/index.php/apps/memories/'; } },
-      { label: 'Nextcloud öffnen', icon: 'ext', onClick: () => { location.href = WEB + '/index.php/apps/files/'; } },
-      { label: 'Neu laden', icon: 'refresh', onClick: () => location.reload() },
+      { label: T('Fotos hochladen'), icon: 'upload', onClick: pickUpload },
+      { label: T('Nextcloud-App öffnen'), icon: 'ext', onClick: openNextcloudApp },
+      { label: T('Sprache: Deutsch'), icon: 'globe', onClick: () => { localStorage.setItem('fpLang', LANG === 'de' ? 'en' : 'de'); location.reload(); } },
+      { label: T('Neu laden'), icon: 'refresh', onClick: () => location.reload() },
     ] });
   },
 };
@@ -1322,9 +1357,9 @@ class Collections {
     const sc = this.sc; sc.textContent = '';
     sc.append(h('div', { class: 'pad-top' }));
     sc.append(h('div', { class: 'quick', style: 'margin-top:8px' },
-      h('button', { class: 'qbtn', onclick: () => App.openCluster('Favoriten', 'fav=1') }, icon('star'), 'Favoriten'),
-      h('button', { class: 'qbtn', onclick: () => App.openCluster('Videos', 'vid=1') }, icon('video'), 'Videos'),
-      h('button', { class: 'qbtn', onclick: () => openTrash() }, icon('trash'), 'Papierkorb')));
+      h('button', { class: 'qbtn', onclick: () => App.openCluster(T('Favoriten'), 'fav=1') }, icon('star'), T('Favoriten')),
+      h('button', { class: 'qbtn', onclick: () => App.openCluster(T('Videos'), 'vid=1') }, icon('video'), T('Videos')),
+      h('button', { class: 'qbtn', onclick: () => openTrash() }, icon('trash'), T('Papierkorb'))));
     const people = h('div', { class: 'sec' }), places = h('div', { class: 'sec' }), albums = h('div', { class: 'sec' }), things = h('div', { class: 'sec' });
     sc.append(albums, h('div', { class: 'pad-bot' })); // people/places/things are auto-generated: they live in the search tab
     const cl = b => getJSON(`${API}/clusters/${b}`).catch(() => []);
@@ -1332,26 +1367,26 @@ class Collections {
     if (pp.length) {
       pp.sort((a, b) => (!!b.name - !!a.name) || b.count - a.count);
       const row = h('div', { class: 'hrow' });
-      for (const p of pp.slice(0, 40)) row.append(h('button', { class: 'person', onclick: () => App.openCluster(p.name || 'Person', `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`) },
+      for (const p of pp.slice(0, 40)) row.append(h('button', { class: 'person', onclick: () => App.openCluster(p.name || T('Person'), `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`) },
         h('img', { src: `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name || '')));
-      people.append(h('h2', null, 'Personen'), row);
+      people.append(h('h2', null, T('Personen')), row);
     }
     if (pl.length) {
       pl.sort((a, b) => b.count - a.count);
       const row = h('div', { class: 'hrow' });
       for (const p of pl.slice(0, 40)) row.append(h('button', { class: 'place', onclick: () => App.openCluster(p.name, `places=${encodeURIComponent(p.cluster_id)}`) },
         h('img', { src: `${API}/clusters/places/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name)));
-      places.append(h('h2', null, 'Orte'), row);
+      places.append(h('h2', null, T('Orte')), row);
     }
     const grid = h('div', { class: 'albums' });
     al.sort((a, b) => (b.last_added_photo || 0) - (a.last_added_photo || 0) || (b.created || 0) - (a.created || 0));
     for (const a of al) grid.append(h('button', { class: 'album', onclick: () => App.openCluster(a.name, `albums=${encodeURIComponent(a.cluster_id)}`, '', { album: a.user === UID ? a : null }) },
       h('div', { class: 'cv' }, a.count ? h('img', { src: `${API}/clusters/albums/preview?name=${encodeURIComponent(a.cluster_id)}&c=${a.cover_etag || a.last_added_photo_etag || ''}`, loading: 'lazy', alt: '' }) : icon('album')),
       h('b', null, a.name), h('small', null, plural(a.count, 'Element', 'Elemente') + (a.user !== UID ? ' · ' + (a.user_display || a.user) : ''))));
-    albums.append(h('h2', null, 'Alben', h('button', { onclick: () => newAlbumSheet() }, '+ Neu')), al.length ? grid : h('p', { class: 'empty', style: 'padding:20px' }, 'Noch keine Alben'));
+    albums.append(h('h2', null, T('Alben'), h('button', { onclick: () => newAlbumSheet() }, T('+ Neu'))), al.length ? grid : h('p', { class: 'empty', style: 'padding:20px' }, T('Noch keine Alben')));
     if (tg.length) {
       tg.sort((a, b) => b.count - a.count);
-      things.append(h('h2', null, 'Dinge'), h('div', { class: 'chips' }, tg.slice(0, 24).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name))));
+      things.append(h('h2', null, T('Dinge')), h('div', { class: 'chips' }, tg.slice(0, 24).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name))));
     }
     this.data = { pp, pl, al, tg };
   }
@@ -1359,10 +1394,11 @@ class Collections {
 
 // ---------------------------------------------------------------- Suche
 const MONTHS = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
+const MONTHS_EN = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 class Search {
   constructor(view) {
     this.view = view; this.sc = h('div', { class: 'scroller' }); view.append(this.sc);
-    this.inp = h('input', { type: 'search', placeholder: 'Personen, Orte, Alben, Dinge, Datum …', enterkeyhint: 'search', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
+    this.inp = h('input', { type: 'search', placeholder: T('Personen, Orte, Alben, Dinge, Datum …'), enterkeyhint: 'search', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
     this.res = h('div');
     this.sc.append(h('div', { class: 'pad-top' }), h('div', { class: 'searchbox' }, icon('search'), this.inp), this.res, h('div', { class: 'pad-bot' }));
     this.inp.addEventListener('input', () => this.update());
@@ -1380,25 +1416,25 @@ class Search {
     if (!d) return;
     if (!q) { // suggestions
       const named = d.pp.slice().sort((a, b) => (!!b.name - !!a.name) || b.count - a.count);
-      if (named.length) res.append(h('div', { class: 'sec' }, h('h2', null, 'Personen'), h('div', { class: 'hrow' }, named.slice(0, 40).map(p => h('button', { class: 'person', onclick: () => App.openCluster(p.name || 'Person', `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`) }, h('img', { src: `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name || ''))))));
-      if (d.pl.length) res.append(h('div', { class: 'sec' }, h('h2', null, 'Orte'), h('div', { class: 'hrow' }, d.pl.slice().sort((a, b) => b.count - a.count).slice(0, 40).map(p => h('button', { class: 'place', onclick: () => App.openCluster(p.name, `places=${encodeURIComponent(p.cluster_id)}`) }, h('img', { src: `${API}/clusters/places/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name))))));
-      if (d.tg.length) res.append(h('div', { class: 'sec' }, h('h2', null, 'Dinge'), h('div', { class: 'chips' }, d.tg.slice().sort((a, b) => b.count - a.count).slice(0, 30).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name)))));
+      if (named.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Personen')), h('div', { class: 'hrow' }, named.slice(0, 40).map(p => h('button', { class: 'person', onclick: () => App.openCluster(p.name || T('Person'), `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`) }, h('img', { src: `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name || ''))))));
+      if (d.pl.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Orte')), h('div', { class: 'hrow' }, d.pl.slice().sort((a, b) => b.count - a.count).slice(0, 40).map(p => h('button', { class: 'place', onclick: () => App.openCluster(p.name, `places=${encodeURIComponent(p.cluster_id)}`) }, h('img', { src: `${API}/clusters/places/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name))))));
+      if (d.tg.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Dinge')), h('div', { class: 'chips' }, d.tg.slice().sort((a, b) => b.count - a.count).slice(0, 30).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name)))));
       const years = [...new Set(App.main.days.map(x => dayDate(x.dayid).getUTCFullYear()))];
-      if (years.length) res.append(h('div', { class: 'sec' }, h('h2', null, 'Jahre'), h('div', { class: 'chips' }, years.map(y => h('button', { class: 'chip', onclick: () => this.jump(Math.floor(Date.UTC(y, 11, 31) / 864e5)) }, String(y))))));
+      if (years.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Jahre')), h('div', { class: 'chips' }, years.map(y => h('button', { class: 'chip', onclick: () => this.jump(Math.floor(Date.UTC(y, 11, 31) / 864e5)) }, String(y))))));
       return;
     }
     const hits = [];
     const m = q.match(/^(?:([a-zäöü]+)\s*)?(\d{4})$/) || q.match(/^([a-zäöü]+)$/);
     if (m) {
-      const mi = m[1] ? MONTHS.findIndex(x => x.startsWith(m[1])) : -1, y = m[2] ? +m[2] : null;
-      if (y && y > 1900 && y < 2100) { const last = mi >= 0 ? new Date(Date.UTC(y, mi + 1, 0)) : new Date(Date.UTC(y, 11, 31)); hits.push(h('button', { class: 'row', onclick: () => this.jump(Math.floor(last / 864e5)) }, h('div', { class: 'ph' }, icon('cal')), h('div', null, h('b', null, mi >= 0 ? F.month.format(last) : String(y)), h('small', null, 'Zur Zeitleiste springen')))); }
+      const mi = m[1] ? [MONTHS, MONTHS_EN].map(L => L.findIndex(x => x.startsWith(m[1]))).find(i => i >= 0) ?? -1 : -1, y = m[2] ? +m[2] : null;
+      if (y && y > 1900 && y < 2100) { const last = mi >= 0 ? new Date(Date.UTC(y, mi + 1, 0)) : new Date(Date.UTC(y, 11, 31)); hits.push(h('button', { class: 'row', onclick: () => this.jump(Math.floor(last / 864e5)) }, h('div', { class: 'ph' }, icon('cal')), h('div', null, h('b', null, mi >= 0 ? F.month.format(last) : String(y)), h('small', null, T('Zur Zeitleiste springen'))))); }
     }
-    const add = (list, type, img, open, sub) => { for (const x of list) if ((x.name || '').toLowerCase().includes(q)) hits.push(h('button', { class: 'row' + (type === 'Person' ? ' round' : '') , onclick: () => open(x) }, h('img', { src: img(x), loading: 'lazy', alt: '' }), h('div', null, h('b', null, x.name), h('small', null, type + ' · ' + plural(x.count, 'Element', 'Elemente') + (sub ? sub(x) : ''))))); };
-    add(d.pp, 'Person', x => `${API}/clusters/recognize/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `recognize=${encodeURIComponent(UID + '/' + x.cluster_id)}`));
-    add(d.pl, 'Ort', x => `${API}/clusters/places/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `places=${encodeURIComponent(x.cluster_id)}`));
-    add(d.al, 'Album', x => `${API}/clusters/albums/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `albums=${encodeURIComponent(x.cluster_id)}`));
-    add(d.tg, 'Ding', x => `${API}/clusters/tags/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `tags=${encodeURIComponent(x.cluster_id)}`));
-    if (!hits.length) hits.push(h('div', { class: 'empty', style: 'padding:60px 32px' }, 'Keine Treffer für „' + this.inp.value.trim() + '“'));
+    const add = (list, type, img, open, sub) => { for (const x of list) if ((x.name || '').toLowerCase().includes(q)) hits.push(h('button', { class: 'row' + (type === T('Person') ? ' round' : '') , onclick: () => open(x) }, h('img', { src: img(x), loading: 'lazy', alt: '' }), h('div', null, h('b', null, x.name), h('small', null, type + ' · ' + plural(x.count, 'Element', 'Elemente') + (sub ? sub(x) : ''))))); };
+    add(d.pp, T('Person'), x => `${API}/clusters/recognize/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `recognize=${encodeURIComponent(UID + '/' + x.cluster_id)}`));
+    add(d.pl, T('Ort'), x => `${API}/clusters/places/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `places=${encodeURIComponent(x.cluster_id)}`));
+    add(d.al, T('Album'), x => `${API}/clusters/albums/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `albums=${encodeURIComponent(x.cluster_id)}`));
+    add(d.tg, T('Ding'), x => `${API}/clusters/tags/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `tags=${encodeURIComponent(x.cluster_id)}`));
+    if (!hits.length) hits.push(h('div', { class: 'empty', style: 'padding:60px 32px' }, T('Keine Treffer für „{q}“', { q: this.inp.value.trim() })));
     res.append(...hits.slice(0, 80));
   }
   jump(dayid) { this.inp.blur(); App.tab('photos'); setTimeout(() => App.main.scrollToDay(dayid), 50); }
