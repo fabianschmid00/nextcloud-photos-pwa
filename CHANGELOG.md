@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0
+- Search by what is in a photo ("ice cream", "Hund am Strand") when a Memories Lens service is configured; works in German and English
+- Map of all photos with location; open the photos of a place or of the visible area
+- Edit photos: crop (free or fixed aspect ratio), rotate, flip, filters; save as a copy or replace the original
+- Change the date and time of a photo
+- Share links for single photos, several photos (creates an album) and albums
+- Download several photos as one ZIP
+- Archive: hide photos from the timeline and find them under Collections → Archive
+- Albums: add photos from inside the album, set the album cover, albums shared with you are listed separately
+- People: remove photos that were wrongly assigned to a person
+- "More" menu in the selection bar and in the viewer
+
 ## 1.5.0
 - People: add or change names, merge two people (Recognize)
 - Things found by Recognize are shown in German and can be searched in German and English

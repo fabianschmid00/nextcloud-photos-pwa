@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Lens daemon for Nextcloud Memories: semantic ("ice cream", "Eis am Strand") photo search.
+
+Implements the daemon side of Memories' Lens protocol:
+  POST   /v1/index          {fileid, parent_id}         Memories: a photo was (re)indexed
+  DELETE /v1/index/{fileid}                             Memories: a photo was deleted
+  POST   /v1/search         {text, folders, limit}      Memories: search request of a user
+It fetches photos from Memories (GET /apps/memories/lens/file/{id}, as the Lens service account),
+embeds them with a multilingual CLIP model (German and English queries) and keeps the vectors in SQLite.
+A reconciliation loop walks Memories' catalog (POST /apps/memories/lens/scan) to catch up on everything.
+
+  lens.py serve   API + reconciliation + embedding (the normal mode)
+  lens.py bulk    one full reconciliation pass, then exit (e.g. first run on a machine with a GPU)
+Config via environment: NC_URL, NC_USER, NC_PASS, LENS_DB, LENS_PORT, LENS_ALLOW (comma-separated client IPs).
+"""
+import base64, io, json, logging, os, queue, sqlite3, sys, threading, time
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import open_clip
+import requests
+import torch
+from PIL import Image, ImageOps
+
+try:
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except ImportError:
+    pass
+
+MODEL, PRETRAINED = "xlm-roberta-base-ViT-B-32", "laion5b_s13b_b90k"
+NC = os.environ.get("NC_URL", "").rstrip("/")
+AUTH = (os.environ.get("NC_USER", "lens"), os.environ.get("NC_PASS", ""))
+DB = os.environ.get("LENS_DB", "/var/lib/lens/lens.db")
+PORT = int(os.environ.get("LENS_PORT", "8790"))
+ALLOW = {x.strip() for x in os.environ.get("LENS_ALLOW", "127.0.0.1").split(",") if x.strip()}
+SCAN_EVERY = int(os.environ.get("LENS_SCAN_EVERY", "3600"))
+FETCHERS = int(os.environ.get("LENS_FETCHERS", "8" if torch.cuda.is_available() else "2"))
+BATCH = int(os.environ.get("LENS_BATCH", "64" if torch.cuda.is_available() else "8"))
+log = logging.getLogger("lens")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+dev = "cuda" if torch.cuda.is_available() else "cpu"
+torch.set_num_threads(max(1, os.cpu_count() or 1))
+model, _, preprocess = open_clip.create_model_and_transforms(MODEL, pretrained=PRETRAINED, device=dev)
+model.eval()
+tokenizer = open_clip.get_tokenizer(MODEL)
+http = requests.Session()
+http.auth = AUTH
+http.headers.update({"OCS-APIRequest": "true"})
+
+# ---------------------------------------------------------------- storage
+os.makedirs(os.path.dirname(DB) or ".", exist_ok=True)
+db = sqlite3.connect(DB, check_same_thread=False)
+db.execute("pragma journal_mode=wal")
+db.execute("""create table if not exists photos (fileid integer primary key, parent_id integer, etag text, w integer, h integer,
+              mimetype text, epoch integer, dayid integer, vec blob)""")
+dblock = threading.Lock()
+
+
+class Index:
+    """All vectors in memory for brute-force cosine search (20k photos x 512 floats = 40 MB)."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.dirty = True
+        self.load()
+
+    def load(self):
+        with dblock:
+            rows = db.execute("select fileid, parent_id, w, h, etag, mimetype, epoch, dayid, vec from photos where vec is not null").fetchall()
+        with self.lock:
+            self.meta = rows
+            self.ids = np.array([r[0] for r in rows], dtype=np.int64)
+            self.parents = np.array([r[1] for r in rows], dtype=np.int64)
+            self.vecs = np.stack([np.frombuffer(r[8], dtype=np.float16) for r in rows]).astype(np.float32) if rows else np.zeros((0, 512), np.float32)
+            self.dirty = False
+
+    def search(self, text, folders, limit):
+        if self.dirty:
+            self.load()
+        with torch.no_grad():
+            q = model.encode_text(tokenizer([text]).to(dev))
+            q = torch.nn.functional.normalize(q, dim=-1)[0].float().cpu().numpy()
+        with self.lock:
+            if not len(self.ids):
+                return []
+            scores = self.vecs @ q
+            if folders is not None:
+                scores = np.where(np.isin(self.parents, np.array(folders, dtype=np.int64)), scores, -1)
+            top = np.argsort(-scores)[:limit]
+            out = []
+            for i in top:
+                if scores[i] < 0:
+                    break
+                fid, _, w, h, etag, mime, epoch, dayid, _ = self.meta[i]
+                out.append({"fileid": fid, "score": round(float(scores[i]), 4), "w": w, "h": h, "etag": etag, "mimetype": mime, "epoch": epoch, "dayid": dayid})
+            return out
+
+
+index = Index()
+
+# ---------------------------------------------------------------- embedding pipeline
+todo = queue.Queue()          # fileids to fetch
+ready = queue.Queue(maxsize=256)  # (fileid, tensor, meta)
+pending = set()
+plock = threading.Lock()
+stats = {"embedded": 0, "failed": 0}
+
+
+def enqueue(fileid, parent_id=None):
+    with plock:
+        if fileid in pending:
+            return
+        pending.add(fileid)
+    todo.put((fileid, parent_id))
+
+
+def fetch(item):
+    fileid, parent_id = item
+    try:
+        r = http.get(f"{NC}/index.php/apps/memories/lens/file/{fileid}", timeout=120)
+        if r.status_code == 404:
+            delete(fileid)
+            return
+        r.raise_for_status()
+        meta = json.loads(base64.b64decode(r.headers.get("X-Memories-Metadata", "") or "e30=") or "{}")
+        im = Image.open(io.BytesIO(r.content))
+        w, h = im.size
+        if im.getexif().get(0x0112, 1) in (5, 6, 7, 8):  # rotated by EXIF orientation
+            w, h = h, w
+        im.draft("RGB", (448, 448))  # fast reduced-size JPEG decode
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        ready.put((fileid, preprocess(im), {
+            "parent_id": meta.get("parent_id") or parent_id, "etag": meta.get("etag"), "w": w, "h": h,
+            "mimetype": meta.get("mimetype") or r.headers.get("Content-Type"), "epoch": meta.get("epoch"), "dayid": meta.get("dayid")}))
+    except Exception as e:  # noqa: BLE001 - one bad file must not stop the pipeline
+        stats["failed"] += 1
+        log.warning("fetch %s failed: %s", fileid, e)
+    finally:
+        with plock:
+            pending.discard(fileid)
+
+
+def fetcher():
+    with ThreadPoolExecutor(FETCHERS) as pool:
+        while True:
+            pool.submit(fetch, todo.get())
+            while pool._work_queue.qsize() > FETCHERS * 2:  # keep memory bounded
+                time.sleep(.05)
+
+
+def embedder():
+    while True:
+        batch = [ready.get()]
+        t0 = time.time()
+        while len(batch) < BATCH and time.time() - t0 < .5:
+            try:
+                batch.append(ready.get(timeout=.1))
+            except queue.Empty:
+                pass
+        with torch.no_grad():
+            v = model.encode_image(torch.stack([b[1] for b in batch]).to(dev))
+            v = torch.nn.functional.normalize(v, dim=-1).half().cpu().numpy()
+        with dblock:
+            db.executemany("insert or replace into photos values (?,?,?,?,?,?,?,?,?)", [
+                (fid, m["parent_id"], m["etag"], m["w"], m["h"], m["mimetype"], m["epoch"], m["dayid"], v[i].tobytes())
+                for i, (fid, _, m) in enumerate(batch)])
+            db.commit()
+        stats["embedded"] += len(batch)
+        index.dirty = True
+
+
+def delete(fileid):
+    with dblock:
+        db.execute("delete from photos where fileid=?", (fileid,))
+        db.commit()
+    index.dirty = True
+
+
+def reconcile():
+    """Walk Memories' catalog once: embed new/changed photos, drop photos that no longer exist."""
+    n_new = 0
+    while True:
+        r = http.post(f"{NC}/index.php/apps/memories/lens/scan", timeout=120)
+        if r.status_code == 503:
+            time.sleep(5)
+            continue
+        r.raise_for_status()
+        b = r.json()
+        files = b["files"]
+        lo, hi = b["start"], b["end"]
+        with dblock:
+            q = "select fileid, etag, parent_id from photos where fileid >= ?" + (" and fileid <= ?" if hi is not None else "")
+            known = {row[0]: row for row in db.execute(q, (lo, hi) if hi is not None else (lo,))}
+        seen = set()
+        for f in files:
+            if f["isvideo"]:
+                continue
+            seen.add(f["fileid"])
+            k = known.get(f["fileid"])
+            if not k or k[1] != f["etag"]:
+                enqueue(f["fileid"], f["parentid"])
+                n_new += 1
+            elif k[2] != f["parentid"]:  # moved: update folder without re-embedding
+                with dblock:
+                    db.execute("update photos set parent_id=? where fileid=?", (f["parentid"], f["fileid"]))
+                    db.commit()
+                index.dirty = True
+        for fid in set(known) - seen:
+            delete(fid)
+        if b["done"]:
+            return n_new
+
+
+def scan_loop():
+    while True:
+        try:
+            n = reconcile()
+            log.info("reconcile: %d photos queued", n)
+        except Exception as e:  # noqa: BLE001
+            log.warning("reconcile failed: %s", e)
+        time.sleep(SCAN_EVERY)
+
+
+def start_workers():
+    threading.Thread(target=fetcher, daemon=True).start()
+    threading.Thread(target=embedder, daemon=True).start()
+
+
+# ---------------------------------------------------------------- HTTP API
+def serve():
+    from fastapi import FastAPI, Request
+    from fastapi.responses import JSONResponse
+    import uvicorn
+
+    app = FastAPI()
+
+    @app.middleware("http")
+    async def only_allowed(request: Request, call_next):
+        if request.client and request.client.host not in ALLOW:
+            return JSONResponse({"message": "forbidden"}, status_code=403)
+        return await call_next(request)
+
+    @app.post("/v1/index")
+    async def add(body: dict):
+        enqueue(int(body["fileid"]), body.get("parent_id"))
+        return {"ok": True}
+
+    @app.delete("/v1/index/{fileid}")
+    async def remove(fileid: int):
+        delete(fileid)
+        return {"ok": True}
+
+    @app.post("/v1/search")
+    def search(body: dict):
+        text = str(body.get("text", "")).strip()
+        if not text:
+            return JSONResponse({"message": "empty"}, status_code=400)
+        return {"hits": index.search(text, body.get("folders"), max(1, min(500, int(body.get("limit", 50)))))}
+
+    @app.get("/v1/status")
+    async def status():
+        return {"photos": int(len(index.ids)), "queued": todo.qsize() + ready.qsize(), **stats, "device": dev, "model": MODEL}
+
+    start_workers()
+    threading.Thread(target=scan_loop, daemon=True).start()
+    uvicorn.run(app, host="0.0.0.0", port=PORT, log_level="warning")
+
+
+def bulk():
+    start_workers()
+    n = reconcile()
+    log.info("bulk: %d photos to embed", n)
+    t0 = time.time()
+    while todo.qsize() or ready.qsize() or pending:
+        time.sleep(5)
+        done = stats["embedded"] + stats["failed"]
+        rate = done / max(1, time.time() - t0)
+        log.info("bulk: %d/%d done (%d failed), %.1f/s, ~%d min left", done, n, stats["failed"], rate, (n - done) / max(rate, .01) / 60)
+    time.sleep(2)
+    log.info("bulk finished: %d embedded, %d failed", stats["embedded"], stats["failed"])
+
+
+if __name__ == "__main__":
+    {"serve": serve, "bulk": bulk}[sys.argv[1] if len(sys.argv) > 1 else "serve"]()

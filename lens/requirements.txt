@@ -1,0 +1,10 @@
+open_clip_torch>=2.24
+transformers
+sentencepiece
+torch
+pillow
+pillow-heif
+numpy
+requests
+fastapi
+uvicorn

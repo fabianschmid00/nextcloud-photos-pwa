@@ -45,6 +45,8 @@ class PageController extends Controller {
             'css' => $this->url->linkTo('fotopwa', 'css/fotos.css') . '?v=' . $v,
             'js' => $this->url->linkTo('fotopwa', 'js/fotos.js') . '?v=' . $v,
             'icon' => $this->url->linkTo('fotopwa', 'img/icon-180.png') . '?v=' . $v,
+            'leafletJs' => $this->url->linkTo('fotopwa', 'js/vendor/leaflet.js') . '?v=' . $v,
+            'leafletCss' => $this->url->linkTo('fotopwa', 'css/vendor/leaflet.css') . '?v=' . $v,
             'lang' => \OCP\Server::get(\OCP\L10N\IFactory::class)->getUserLanguage($user),
         ], TemplateResponse::RENDER_AS_BLANK);
         $csp = new ContentSecurityPolicy();
