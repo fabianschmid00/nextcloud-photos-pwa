@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.1
+- Map: the back button was hidden behind the map; it is now a white round button
+
 ## 1.6.0
 - Search by what is in a photo ("ice cream", "Hund am Strand") when a Memories Lens service is configured; works in German and English
 - Map of all photos with location; open the photos of a place or of the visible area
