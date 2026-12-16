@@ -257,7 +257,7 @@ svg.i.fill { fill: currentColor; }
 .toast { position: fixed; left: 50%; z-index: 80; bottom: calc(var(--tabbar-h) + var(--sab) + 14px); transform: translate(-50%, 20px); opacity: 0; transition: all .25s;
   background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 12px; font-size: 14.5px; font-weight: 600; max-width: calc(100% - 32px); pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
-.progress { position: absolute; left: 0; right: 0; top: calc(var(--sat) + var(--topbar-h)); height: 3px; z-index: 27; background: transparent; }
+.progress { position: fixed; left: 0; right: 0; top: calc(var(--sat) + var(--topbar-h)); height: 3px; z-index: 65; /* above viewer and editor */ background: transparent; }
 .progress i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
 
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 14px 10px; margin: 14px 0 6px; max-height: 46vh; overflow-y: auto; }
@@ -319,3 +319,10 @@ svg.i.fill { fill: currentColor; }
 .picsearch { flex: none; width: 40px; height: 40px; margin-right: -8px; border: 0; background: none; color: var(--text2); display: grid; place-items: center; border-radius: 50%; }
 .picsearch:active { background: rgba(255,255,255,.08); }
 .qthumb { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; flex: none; margin-right: 10px; }
+.cat-sk { width: 128px; height: 128px; margin-bottom: 6px; border-radius: 14px; background: var(--skeleton); animation: sk 1.2s ease-in-out infinite alternate; }
+
+/* bigger touch areas (44 px) without changing the look */
+.chk::after, .sec h2 button, .avatar, .picsearch { position: relative; }
+.chk::after, .sec h2 button::after, .avatar::after, .picsearch::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.sec h2 button::after { width: calc(100% + 24px); }
+.chip { min-height: 40px; }

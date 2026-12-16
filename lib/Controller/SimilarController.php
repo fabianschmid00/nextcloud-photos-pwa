@@ -5,6 +5,7 @@ namespace OCA\FotoPwa\Controller;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
@@ -47,6 +48,7 @@ class SimilarController extends Controller {
 
     /** Photos that look like an uploaded picture (sent as the request body, e.g. image/jpeg). */
     #[NoAdminRequired]
+    #[UserRateLimit(limit: 30, period: 60)]
     public function byImage(int $limit = 200): JSONResponse {
         $data = file_get_contents('php://input', false, null, 0, self::MAX_UPLOAD + 1);
         if ($data === false || $data === '' || strlen($data) > self::MAX_UPLOAD) {

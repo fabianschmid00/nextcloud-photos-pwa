@@ -74,7 +74,7 @@ with sync_playwright() as p:
              pg.emulate_media(color_scheme="light"); time.sleep(.5); shot("f_light"); pg.emulate_media(color_scheme="dark")
          elif s == "trash":
              pg.locator(".tab").nth(1).click(); time.sleep(1.2)
-             pg.locator(".qbtn").nth(2).click(); time.sleep(2); shot("f_trash")
+             pg.locator(".qbtn", has_text="Papierkorb").first.click(); time.sleep(2); shot("f_trash")
              if pg.locator(".push .cell").count():
                  pg.locator(".push .cell").first.click(); time.sleep(.4); shot("f_trash_sel")
                  pg.locator(".push .selbar button").first.click(); time.sleep(2.5); shot("f_trash_restored")
@@ -122,7 +122,9 @@ with sync_playwright() as p:
              pg.locator(".tab").nth(2).click(); time.sleep(1.5)
              pg.locator(".searchbox input").fill("Frosch"); time.sleep(3); shot("f_lens")
              print("LENS cells", pg.locator(".lens-grid .cell img").count())
-             pg.locator(".lens-grid .cell").first.click(); time.sleep(2.5); shot("f_lens_all")
+             pg.locator(".lens-grid .cell").first.click(); time.sleep(2.5); shot("f_lens_photo")
+             print("LENS viewer open", pg.evaluate("FotosApp.viewer.open"))
+             pg.locator(".v-top .iconbtn").first.click(); time.sleep(1); shot("f_lens_all")
              print("LENS view", pg.locator(".push .topbar .sub").last.inner_text())
              pg.locator(".push .topbar .iconbtn").first.click(); time.sleep(.6); pg.locator(".searchbox input").fill(""); pg.locator(".tab").nth(0).click(); time.sleep(.5)
          elif s == "map":

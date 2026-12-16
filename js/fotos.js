@@ -30,6 +30,18 @@ document.addEventListener('error', e => {
   setTimeout(() => { t.src = t.src.replace(/&r=\d+$/, '') + '&r=' + n; }, 900 * n);
 }, true);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** plain-language reason instead of "HTTP 500" / "Load failed" */
+function errText(e) {
+  const m = String(e?.message || e || ''), code = +(m.match(/HTTP (\d+)/) || [])[1];
+  if (!navigator.onLine || /load failed|failed to fetch|networkerror/i.test(m)) return T('Keine Verbindung zum Server');
+  if (code === 403) return T('Keine Berechtigung');
+  if (code === 404) return T('Nicht mehr vorhanden');
+  if (code === 507) return T('Kein Speicherplatz mehr frei');
+  if (code >= 500) return T('Der Server ist gerade ausgelastet, bitte gleich nochmal versuchen');
+  return T('Etwas ist schiefgelaufen');
+}
+/** something changed that albums/people lists show: re-read them next time */
+function markDirty() { if (typeof App !== "undefined") { App.collectionsDirty = true; if (App.search) App.search.data = null; } }
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   if (attrs) for (const k in attrs) {
@@ -95,7 +107,7 @@ const icon = (n, cls = '') => { const s = document.createElementNS('http://www.w
 // ---------------------------------------------------------------- i18n: German source strings, English translations (user's Nextcloud language, overridable)
 const LANG = (() => { const o = localStorage.getItem('fpLang'); if (o) return o; const l = (H.dataset.lang || navigator.language || 'en').toLowerCase(); return l.startsWith('de') ? 'de' : 'en'; })();
 H.lang = LANG;
-const EN = {"Dieses Foto ist noch nicht analysiert": "This photo hasn't been analysed yet", "Die Bildsuche ist gerade nicht verfügbar": "Picture search is not available right now", "Suche fehlgeschlagen": "Search failed", "Keine ähnlichen Fotos gefunden": "No similar photos found", "Ähnliche Fotos": "Similar photos", "Dieses Bild kann nicht gelesen werden": "This picture can't be read", "Ähnlich wie dein Bild": "Like your picture", "Mit einem Foto suchen": "Search with a photo","Link erstellt": "Link created", "Jeder mit diesem Link kann die Fotos ansehen.": "Anyone with this link can view the photos.", "Link senden": "Send link", "Link kopieren": "Copy link", "Link kopiert": "Link copied", "Geteilt am {d}": "Shared {d}", "Album „{name}“ erstellt": "Album “{name}” created", "Link konnte nicht erstellt werden": "Could not create the link", "Download wird vorbereitet …": "Preparing download …", "Download fehlgeschlagen": "Download failed", "{n} archiviert": "{n} archived", "{n} aus dem Archiv geholt": "{n} restored from the archive", "Albumcover festgelegt": "Album cover set", "{n} aus „{name}“ entfernt": "{n} removed from “{name}”", "Datum und Uhrzeit ändern": "Change date and time", "Datum geändert": "Date changed", "Datum konnte nicht geändert werden": "Could not change the date", "Herunterladen": "Download", "Link erstellen": "Create link", "Bearbeiten": "Edit", "Datum ändern": "Change date", "Als Albumcover festlegen": "Set as album cover", "Aus „{name}“ entfernen": "Remove from “{name}”", "Aus dem Archiv holen": "Unarchive", "Archivieren": "Archive", "Hinzufügen": "Add", "Fotos auswählen": "Select photos", "Original": "Original", "Lebendig": "Vivid", "Warm": "Warm", "Kühl": "Cool", "Dramatisch": "Dramatic", "Schwarzweiß": "Black & white", "Sepia": "Sepia", "Frei": "Free", "Drehen": "Rotate", "Spiegeln": "Flip", "Zurücksetzen": "Reset", "Zuschneiden": "Crop", "Filter": "Filters", "Als Kopie gespeichert": "Saved as a copy", "Gespeichert": "Saved", "Speichern fehlgeschlagen": "Saving failed", "Änderungen speichern": "Save changes", "Als Kopie speichern": "Save as copy", "Original ersetzen": "Replace original", "Original ersetzen?": "Replace the original?", "Das Originalfoto wird überschrieben.": "The original photo will be overwritten.", "Ersetzen": "Replace", "Fotos in diesem Bereich": "Photos in this area", "Karte konnte nicht geladen werden": "Could not load the map", "Fotos hier": "Photos here", "{n} in diesem Bereich": "{n} in this area", "Keine Fotos in diesem Bereich": "No photos in this area", "Fotos auf der Karte": "Photos on the map", "Mehr": "More", "Fotos hinzufügen": "Add photos", "Link teilen": "Share link", "Karte": "Map", "Archiv": "Archive", "Mit mir geteilt": "Shared with me", "Alle {n}": "All {n}","Unbenannte Person": "Unnamed person", "Namen hinzufügen": "Add name", "Mit anderer Person zusammenführen": "Merge with another person", "Name": "Name", "„{name}“ gibt es schon": "“{name}” already exists", "Sollen die beiden Personen zusammengeführt werden?": "Merge the two people?", "Zusammenführen": "Merge", "Person umbenannt": "Person renamed", "Person umbenennen": "Rename person", "Person suchen": "Search people", "Personen zusammenführen?": "Merge people?", "Alle Fotos von „{a}“ werden „{b}“ zugeordnet.": "All photos of “{a}” will be assigned to “{b}”.", "Zusammenführen mit …": "Merge with …", "Zusammenführen fehlgeschlagen": "Merging failed", "{done} zusammengeführt, {failed} fehlgeschlagen": "{done} merged, {failed} failed", "Personen zusammengeführt": "People merged","Abbrechen": "Cancel", "Teilen wird hier nicht unterstützt": "Sharing is not supported here", "Teilen fehlgeschlagen": "Sharing failed", "Foto": "photo", "Fotos": "Photos", "Teilen": "Share", "Wird vorbereitet …": "Preparing …", "Datei konnte nicht geladen werden": "Could not load the file", "Zu Album hinzufügen": "Add to album", "Neues Album": "New album", "Albumname": "Album name", "Album konnte nicht erstellt werden": "Could not create the album", "Erstellen": "Create", "Umbenennen": "Rename", "Album umbenannt": "Album renamed", "Umbenennen fehlgeschlagen": "Renaming failed", "Album umbenennen": "Rename album", "Speichern": "Save", "Album löschen": "Delete album", "Nur das Album wird gelöscht. Die Fotos bleiben in deiner Zeitleiste.": "Only the album is deleted. The photos stay in your timeline.", "Album gelöscht": "Album deleted", "Löschen fehlgeschlagen": "Deleting failed", "Wird geladen …": "Loading …", "Alle": "All", "Keine": "None", "Papierkorb": "Trash", "Tippe Fotos an, um sie auszuwählen. Gedrückt halten und ziehen wählt mehrere aus.": "Tap photos to select them. Press and hold, then drag to select several.", "Element": "item", "Elemente": "items", "Der Papierkorb ist leer": "Trash is empty", "Wiederherstellen": "Restore", "Das kann nicht rückgängig gemacht werden.": "This cannot be undone.", "Endgültig löschen": "Delete permanently", "Konnte nicht geladen werden": "Could not be loaded", "Keine Fotos": "No photos", "Favorit": "Favorite", "Info": "Info", "Löschen": "Delete", "Zu Favoriten hinzugefügt": "Added to favorites", "Aus Favoriten entfernt": "Removed from favorites", "Fehler: ": "Error: ", "In den Papierkorb verschieben?": "Move to trash?", "Du kannst das Foto in Nextcloud aus dem Papierkorb wiederherstellen.": "You can restore the photo from the trash.", "In den Papierkorb verschoben": "Moved to trash", "Original herunterladen": "Download original", "In Nextcloud Dateien zeigen": "Show in Nextcloud Files", "Details": "Details", " Uhr": "", "Ort": "Place", "Hochladen": "Upload", "Album": "Album", "Entfernen": "Remove", "Sie werden in den Nextcloud-Papierkorb verschoben.": "They will be moved to the Nextcloud trash.", "Sammlungen": "Collections", "Suche": "Search", "Fotos konnten nicht geladen werden: ": "Could not load photos: ", "Auswählen": "Select", "Laden fehlgeschlagen: ": "Loading failed: ", "Fotos hochladen": "Upload photos", "Nextcloud-App öffnen": "Open Nextcloud app", "Neu laden": "Reload", "Favoriten": "Favorites", "Videos": "Videos", "Person": "Person", "Personen": "People", "Orte": "Places", "Alben": "Albums", "+ Neu": "+ New", "Noch keine Alben": "No albums yet", "Dinge": "Things", "Personen, Orte, Alben, Dinge, Datum …": "People, places, albums, things, dates …", "Jahre": "Years", "Zur Zeitleiste springen": "Jump to timeline", "Ding": "Thing", "Datei": "file", "Dateien": "files", "Nicht angemeldet": "Not logged in", "Sprache: Deutsch": "Language: English", "{n} zu „{name}“ hinzugefügt": "{n} added to “{name}”", "{done} hochgeladen, {failed} fehlgeschlagen": "{done} uploaded, {failed} failed", "{n} hochgeladen": "{n} uploaded", "Album „{name}“ löschen?": "Delete album “{name}”?", "{n} aus dem Album entfernt": "{n} removed from the album", "{n} ausgewählt": "{n} selected", "{n} wiederhergestellt": "{n} restored", "{n} endgültig löschen?": "Delete {n} permanently?", "{n} endgültig gelöscht": "{n} permanently deleted", "Vor 1 Jahr": "1 year ago", "Vor {n} Jahren": "{n} years ago", "{n} löschen?": "Delete {n}?", "Keine Treffer für „{q}“": "No results for “{q}”", "{n} teilen": "Share {n}"};
+const EN = {"Link entfernen": "Remove link", "Link entfernen?": "Remove the link?", "Wer den Link hat, kann die Fotos danach nicht mehr öffnen.": "People with the link will no longer be able to open the photos.", "Entfernen": "Remove", "Link entfernt": "Link removed","Keine Verbindung zum Server": "No connection to the server", "Keine Berechtigung": "No permission", "Nicht mehr vorhanden": "No longer exists", "Kein Speicherplatz mehr frei": "No storage space left", "Der Server ist gerade ausgelastet, bitte gleich nochmal versuchen": "The server is busy, please try again in a moment", "Etwas ist schiefgelaufen": "Something went wrong", "Favorit konnte nicht geändert werden": "Could not change favorite", "{n} konnten nicht geändert werden": "{n} could not be changed", "{n} konnten nicht gelöscht werden": "{n} could not be deleted", "{n} schon im Album": "{n} already in the album", "{n} fehlgeschlagen": "{n} failed", "Fotos konnten nicht geladen werden": "Could not load photos", "Laden fehlgeschlagen": "Loading failed", "Änderungen verwerfen?": "Discard changes?", "Verwerfen": "Discard", "Wird gespeichert …": "Saving …", "„{q}“": "“{q}”","Fotos, Personen, Orte …": "Photos, people, places …","Dieses Foto ist noch nicht analysiert": "This photo hasn't been analysed yet", "Die Bildsuche ist gerade nicht verfügbar": "Picture search is not available right now", "Suche fehlgeschlagen": "Search failed", "Keine ähnlichen Fotos gefunden": "No similar photos found", "Ähnliche Fotos": "Similar photos", "Dieses Bild kann nicht gelesen werden": "This picture can't be read", "Ähnlich wie dein Bild": "Like your picture", "Mit einem Foto suchen": "Search with a photo","Link erstellt": "Link created", "Jeder mit diesem Link kann die Fotos ansehen.": "Anyone with this link can view the photos.", "Link senden": "Send link", "Link kopieren": "Copy link", "Link kopiert": "Link copied", "Geteilt am {d}": "Shared {d}", "Album „{name}“ erstellt": "Album “{name}” created", "Link konnte nicht erstellt werden": "Could not create the link", "Download wird vorbereitet …": "Preparing download …", "Download fehlgeschlagen": "Download failed", "{n} archiviert": "{n} archived", "{n} aus dem Archiv geholt": "{n} restored from the archive", "Albumcover festgelegt": "Album cover set", "{n} aus „{name}“ entfernt": "{n} removed from “{name}”", "Datum und Uhrzeit ändern": "Change date and time", "Datum geändert": "Date changed", "Datum konnte nicht geändert werden": "Could not change the date", "Herunterladen": "Download", "Link erstellen": "Create link", "Bearbeiten": "Edit", "Datum ändern": "Change date", "Als Albumcover festlegen": "Set as album cover", "Aus „{name}“ entfernen": "Remove from “{name}”", "Aus dem Archiv holen": "Unarchive", "Archivieren": "Archive", "Hinzufügen": "Add", "Fotos auswählen": "Select photos", "Original": "Original", "Lebendig": "Vivid", "Warm": "Warm", "Kühl": "Cool", "Dramatisch": "Dramatic", "Schwarzweiß": "Black & white", "Sepia": "Sepia", "Frei": "Free", "Drehen": "Rotate", "Spiegeln": "Flip", "Zurücksetzen": "Reset", "Zuschneiden": "Crop", "Filter": "Filters", "Als Kopie gespeichert": "Saved as a copy", "Gespeichert": "Saved", "Speichern fehlgeschlagen": "Saving failed", "Änderungen speichern": "Save changes", "Als Kopie speichern": "Save as copy", "Original ersetzen": "Replace original", "Original ersetzen?": "Replace the original?", "Das Originalfoto wird überschrieben.": "The original photo will be overwritten.", "Ersetzen": "Replace", "Fotos in diesem Bereich": "Photos in this area", "Karte konnte nicht geladen werden": "Could not load the map", "Fotos hier": "Photos here", "{n} in diesem Bereich": "{n} in this area", "Keine Fotos in diesem Bereich": "No photos in this area", "Fotos auf der Karte": "Photos on the map", "Mehr": "More", "Fotos hinzufügen": "Add photos", "Link teilen": "Share link", "Karte": "Map", "Archiv": "Archive", "Mit mir geteilt": "Shared with me", "Alle {n}": "All {n}","Unbenannte Person": "Unnamed person", "Namen hinzufügen": "Add name", "Mit anderer Person zusammenführen": "Merge with another person", "Name": "Name", "„{name}“ gibt es schon": "“{name}” already exists", "Sollen die beiden Personen zusammengeführt werden?": "Merge the two people?", "Zusammenführen": "Merge", "Person umbenannt": "Person renamed", "Person umbenennen": "Rename person", "Person suchen": "Search people", "Personen zusammenführen?": "Merge people?", "Alle Fotos von „{a}“ werden „{b}“ zugeordnet.": "All photos of “{a}” will be assigned to “{b}”.", "Zusammenführen mit …": "Merge with …", "Zusammenführen fehlgeschlagen": "Merging failed", "{done} zusammengeführt, {failed} fehlgeschlagen": "{done} merged, {failed} failed", "Personen zusammengeführt": "People merged","Abbrechen": "Cancel", "Teilen wird hier nicht unterstützt": "Sharing is not supported here", "Teilen fehlgeschlagen": "Sharing failed", "Foto": "photo", "Fotos": "Photos", "Teilen": "Share", "Wird vorbereitet …": "Preparing …", "Datei konnte nicht geladen werden": "Could not load the file", "Zu Album hinzufügen": "Add to album", "Neues Album": "New album", "Albumname": "Album name", "Album konnte nicht erstellt werden": "Could not create the album", "Erstellen": "Create", "Umbenennen": "Rename", "Album umbenannt": "Album renamed", "Umbenennen fehlgeschlagen": "Renaming failed", "Album umbenennen": "Rename album", "Speichern": "Save", "Album löschen": "Delete album", "Nur das Album wird gelöscht. Die Fotos bleiben in deiner Zeitleiste.": "Only the album is deleted. The photos stay in your timeline.", "Album gelöscht": "Album deleted", "Löschen fehlgeschlagen": "Deleting failed", "Wird geladen …": "Loading …", "Alle": "All", "Keine": "None", "Papierkorb": "Trash", "Tippe Fotos an, um sie auszuwählen. Gedrückt halten und ziehen wählt mehrere aus.": "Tap photos to select them. Press and hold, then drag to select several.", "Element": "item", "Elemente": "items", "Der Papierkorb ist leer": "Trash is empty", "Wiederherstellen": "Restore", "Das kann nicht rückgängig gemacht werden.": "This cannot be undone.", "Endgültig löschen": "Delete permanently", "Konnte nicht geladen werden": "Could not be loaded", "Keine Fotos": "No photos", "Favorit": "Favorite", "Info": "Info", "Löschen": "Delete", "Zu Favoriten hinzugefügt": "Added to favorites", "Aus Favoriten entfernt": "Removed from favorites", "Fehler: ": "Error: ", "In den Papierkorb verschieben?": "Move to trash?", "Du kannst das Foto in Nextcloud aus dem Papierkorb wiederherstellen.": "You can restore the photo from the trash.", "In den Papierkorb verschoben": "Moved to trash", "Original herunterladen": "Download original", "In Nextcloud Dateien zeigen": "Show in Nextcloud Files", "Details": "Details", " Uhr": "", "Ort": "Place", "Hochladen": "Upload", "Album": "Album", "Entfernen": "Remove", "Sie werden in den Nextcloud-Papierkorb verschoben.": "They will be moved to the Nextcloud trash.", "Sammlungen": "Collections", "Suche": "Search", "Fotos konnten nicht geladen werden: ": "Could not load photos: ", "Auswählen": "Select", "Laden fehlgeschlagen: ": "Loading failed: ", "Fotos hochladen": "Upload photos", "Nextcloud-App öffnen": "Open Nextcloud app", "Neu laden": "Reload", "Favoriten": "Favorites", "Videos": "Videos", "Person": "Person", "Personen": "People", "Orte": "Places", "Alben": "Albums", "+ Neu": "+ New", "Noch keine Alben": "No albums yet", "Dinge": "Things", "Personen, Orte, Alben, Dinge, Datum …": "People, places, albums, things, dates …", "Jahre": "Years", "Zur Zeitleiste springen": "Jump to timeline", "Ding": "Thing", "Datei": "file", "Dateien": "files", "Nicht angemeldet": "Not logged in", "Sprache: Deutsch": "Language: English", "{n} zu „{name}“ hinzugefügt": "{n} added to “{name}”", "{done} hochgeladen, {failed} fehlgeschlagen": "{done} uploaded, {failed} failed", "{n} hochgeladen": "{n} uploaded", "Album „{name}“ löschen?": "Delete album “{name}”?", "{n} aus dem Album entfernt": "{n} removed from the album", "{n} ausgewählt": "{n} selected", "{n} wiederhergestellt": "{n} restored", "{n} endgültig löschen?": "Delete {n} permanently?", "{n} endgültig gelöscht": "{n} permanently deleted", "Vor 1 Jahr": "1 year ago", "Vor {n} Jahren": "{n} years ago", "{n} löschen?": "Delete {n}?", "Keine Treffer für „{q}“": "No results for “{q}”", "{n} teilen": "Share {n}"};
 const T = (s, v) => { let r = LANG === 'de' ? s : (EN[s] ?? s); if (v) for (const k in v) r = r.split('{' + k + '}').join(v[k]); return r; };
 
 // ---------------------------------------------------------------- formatting (Memories stores local time as UTC epoch)
@@ -121,8 +133,9 @@ async function refreshToken() {
 }
 async function api(url, opts = {}, retry = true) {
   const r = await fetch(url, { credentials: 'same-origin', ...opts, headers: { requesttoken: TOKEN, 'OCS-APIRequest': 'true', ...(opts.headers || {}) } });
-  if (r.status === 401) { location.reload(); throw new Error(T('Nicht angemeldet')); }
-  if (r.status === 412 && retry) { await refreshToken(); return api(url, opts, false); }
+  if (r.status === 401 && !opts.noReload) { location.reload(); throw new Error(T('Nicht angemeldet')); }
+  // 412 is also used by apps for "not enabled" (e.g. Memories places): only a CSRF failure needs a new token
+  if (r.status === 412 && retry && /CSRF/i.test(await r.clone().text().catch(() => ''))) { await refreshToken(); return api(url, opts, false); }
   if (!r.ok && !opts.allow?.includes(r.status)) throw new Error('HTTP ' + r.status);
   return r;
 }
@@ -139,7 +152,8 @@ async function info(p) {
 }
 
 let CONFIG = {};
-const configReady = getJSON(API + '/config').then(c => (CONFIG = c)).catch(() => ({}));
+let configP = null; // only needed for uploads: loaded on first use, not at startup
+const configReady = () => configP ??= getJSON(API + '/config').then(c => (CONFIG = c)).catch(() => ({}));
 
 // ---------------------------------------------------------------- UI helpers
 let toastTimer;
@@ -176,18 +190,28 @@ const confirmSheet = (title, text, label, danger = true) => new Promise(res => {
 });
 
 // ---------------------------------------------------------------- actions on photos
+/** returns the number of photos that could not be changed */
 async function setFavorite(photos, on) {
+  const ok = [];
   for (const p of photos) {
-    const i = await info(p);
-    const body = `<?xml version="1.0"?><d:propertyupdate xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:set><d:prop><oc:favorite>${on ? 1 : 0}</oc:favorite></d:prop></d:set></d:propertyupdate>`;
-    await api(davPath(i.filename), { method: 'PROPPATCH', body, headers: { 'Content-Type': 'application/xml' } });
-    if (on) p.isfavorite = 1; else delete p.isfavorite;
+    try {
+      const i = await info(p);
+      const body = `<?xml version="1.0"?><d:propertyupdate xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:set><d:prop><oc:favorite>${on ? 1 : 0}</oc:favorite></d:prop></d:set></d:propertyupdate>`;
+      await api(davPath(i.filename), { method: 'PROPPATCH', body, headers: { 'Content-Type': 'application/xml' } });
+      if (on) p.isfavorite = 1; else delete p.isfavorite;
+      ok.push(p);
+    } catch (e) {}
   }
-  App.photosChanged(photos);
+  App.photosChanged(ok);
+  return photos.length - ok.length;
 }
+/** moves to the trash; removes exactly the photos that worked from the views; throws if none worked */
 async function deletePhotos(photos) {
-  for (const p of photos) await api(`${API}/image/delete/${p.fileid}`, { method: 'DELETE' });
-  App.photosRemoved(photos);
+  const ok = []; let err = null;
+  for (const p of photos) { try { await api(`${API}/image/delete/${p.fileid}`, { method: 'DELETE' }); ok.push(p); } catch (e) { err = e; } }
+  if (ok.length) App.photosRemoved(ok);
+  if (!ok.length && err) throw err;
+  return photos.length - ok.length;
 }
 async function fetchFile(p) {
   const r = await api(streamUrl(p));
@@ -229,14 +253,20 @@ async function createAlbum(name) {
 async function addToAlbum(photos) {
   const albums = (await loadAlbums()).filter(a => a.user === UID);
   const pick = async (name) => {
-    let n = 0;
+    let n = 0, skipped = 0, failed = 0;
     for (const p of photos) {
-      const i = await info(p);
-      const r = await api(davPath(i.filename), { method: 'COPY', headers: { Destination: location.origin + `${DAV}/photos/${encodeURIComponent(UID)}/albums/${encodeURIComponent(name)}/${encodeURIComponent(i.basename)}` }, allow: [409, 412] });
-      if (r.ok) n++;
+      try {
+        const i = await info(p);
+        const r = await api(davPath(i.filename), { method: 'COPY', headers: { Destination: location.origin + `${DAV}/photos/${encodeURIComponent(UID)}/albums/${encodeURIComponent(name)}/${encodeURIComponent(i.basename)}` }, allow: [409, 412] });
+        if (r.ok) n++; else skipped++; // already in the album (or a file with the same name is)
+      } catch (e) { failed++; }
     }
-    toast(T('{n} zu „{name}“ hinzugefügt', { n: plural(n, 'Foto', 'Fotos'), name }));
-    loadAlbums(true); App.collectionsDirty = true;
+    let msg = T('{n} zu „{name}“ hinzugefügt', { n: plural(n, 'Foto', 'Fotos'), name });
+    if (skipped) msg += ' · ' + T('{n} schon im Album', { n: skipped });
+    if (failed) msg += ' · ' + T('{n} fehlgeschlagen', { n: failed });
+    toast(msg, 3500);
+    for (const tl of [App.main, ...App.stack.map(e => e.tl)]) if (tl.selecting) tl.setSelecting(false);
+    loadAlbums(true); markDirty();
   };
   const content = h('div');
   const s = sheet({ title: T('Zu Album hinzufügen'), content });
@@ -245,7 +275,7 @@ async function addToAlbum(photos) {
 }
 function newAlbumSheet(after) {
   const inp = h('input', { class: 'txt', placeholder: T('Albumname'), enterkeyhint: 'done' });
-  const go = async () => { const n = inp.value.trim(); if (!n) return; s.close(); try { await createAlbum(n); await after?.(n); App.collectionsDirty = true; App.collections?.render(); } catch (e) { toast(T('Album konnte nicht erstellt werden')); } };
+  const go = async () => { const n = inp.value.trim(); if (!n) return; s.close(); try { await createAlbum(n); await after?.(n); markDirty(); App.collections?.render(); } catch (e) { toast(T('Album konnte nicht erstellt werden')); } };
   const s = sheet({ title: T('Neues Album'), content: inp, actions: [{ label: T('Erstellen'), icon: 'check', primary: true, onClick: go, keep: true }, { label: T('Abbrechen') }] });
   inp.onkeydown = e => { if (e.key === 'Enter') go(); };
   setTimeout(() => inp.focus(), 300);
@@ -253,7 +283,7 @@ function newAlbumSheet(after) {
 
 // upload from the phone's photo library into the Memories timeline folder
 async function upload(files) {
-  await configReady;
+  await configReady();
   const dir = ((CONFIG.timeline_path || '/Photos').split(';')[0] || '/Photos').replace(/\/$/, '');
   const bar = App.progress(true);
   let done = 0, failed = 0;
@@ -291,7 +321,7 @@ function albumMenu(a, titleEl) {
   const entry = App.stack.find(e => e.album === a);
   sheet({ title: a.name, actions: [
     { label: T('Fotos hinzufügen'), icon: 'plus', onClick: () => addPhotosToAlbum(a, entry) },
-    { label: T('Link teilen'), icon: 'link', onClick: async () => { try { offerLink(await albumLink(a), a.name); } catch (e) { toast(T('Link konnte nicht erstellt werden')); } } },
+    { label: T('Link teilen'), icon: 'link', onClick: async () => { try { offerLink(await albumLink(a), a.name, () => removeAlbumLink(a)); } catch (e) { toast(T('Link konnte nicht erstellt werden')); } } },
     { label: T('Umbenennen'), icon: 'file', onClick: () => {
       const inp = h('input', { class: 'txt', value: a.name, enterkeyhint: 'done' });
       const go = async () => {
@@ -301,7 +331,7 @@ function albumMenu(a, titleEl) {
           await api(albumUrl(a.name), { method: 'MOVE', headers: { Destination: location.origin + albumUrl(n) } });
           a.name = n; a.cluster_id = UID + '/' + n; titleEl.textContent = n;
           const top = App.stack[App.stack.length - 1]; if (top && top.album === a) top.tl.query = `albums=${encodeURIComponent(a.cluster_id)}`;
-          loadAlbums(true); App.collectionsDirty = true; App.collections?.render(); toast(T('Album umbenannt'));
+          loadAlbums(true); markDirty(); App.collections?.render(); toast(T('Album umbenannt'));
         } catch (e) { toast(T('Umbenennen fehlgeschlagen')); }
       };
       const s = sheet({ title: T('Album umbenennen'), content: inp, actions: [{ label: T('Speichern'), icon: 'check', primary: true, keep: true, onClick: go }, { label: T('Abbrechen') }] });
@@ -310,7 +340,7 @@ function albumMenu(a, titleEl) {
     } },
     { label: T('Album löschen'), icon: 'trash', danger: true, onClick: async () => {
       if (!await confirmSheet(T('Album „{name}“ löschen?', { name: a.name }), T('Nur das Album wird gelöscht. Die Fotos bleiben in deiner Zeitleiste.'), T('Album löschen'))) return;
-      try { await api(albumUrl(a.name), { method: 'DELETE' }); App.pop(); loadAlbums(true); App.collectionsDirty = true; App.collections?.render(); toast(T('Album gelöscht')); }
+      try { await api(albumUrl(a.name), { method: 'DELETE' }); App.pop(); loadAlbums(true); markDirty(); App.collections?.render(); toast(T('Album gelöscht')); }
       catch (e) { toast(T('Löschen fehlgeschlagen')); }
     } },
   ] });
@@ -318,13 +348,14 @@ function albumMenu(a, titleEl) {
 async function removeFromAlbum(entry) {
   if (!entry || !entry.album) return;
   const ps = entry.tl.selected();
-  let n = 0;
+  const ok = [];
   for (const p of ps) {
-    try { const i = await info(p); await api(albumUrl(entry.album.name) + '/' + encodeURIComponent(i.basename), { method: 'DELETE' }); n++; } catch (e) {}
+    try { const i = await info(p); await api(albumUrl(entry.album.name) + '/' + encodeURIComponent(i.basename), { method: 'DELETE' }); ok.push(p); } catch (e) {}
   }
+  const n = ok.length;
   entry.tl.setSelecting(false);
-  entry.tl.removePhotos(ps.slice(0, n));
-  loadAlbums(true); App.collectionsDirty = true;
+  entry.tl.removePhotos(ok);
+  loadAlbums(true); markDirty();
   toast(T('{n} aus dem Album entfernt', { n: plural(n, 'Foto', 'Fotos') }));
 }
 
@@ -333,13 +364,21 @@ const faceDav = (name) => `${DAV}/recognize/${encodeURIComponent(UID)}/faces/${e
 const personKey = p => String(p.name || p.cluster_id);
 // Recognize's DAV endpoint needs a short-lived API key, which Memories hands out
 let recKey = null;
-async function recApi(url, opts = {}) {
+async function recApi(url, opts = {}, retry = true) {
   if (!recKey || Date.now() - recKey.t > 5 * 60e3) recKey = { k: (await getJSON(`${API}/recognize/api-key`)).apiKey, t: Date.now() };
-  return api(url, { ...opts, headers: { ...(opts.headers || {}), 'X-Recognize-Api-Key': recKey.k } });
+  const r = await api(url, { ...opts, headers: { ...(opts.headers || {}), 'X-Recognize-Api-Key': recKey.k }, allow: [...(opts.allow || []), 401], noReload: true });
+  if (r.status === 401) { recKey = null; if (retry) return recApi(url, opts, false); throw new Error('HTTP 401'); } // expired key: get a new one once
+  return r;
 }
 const personLabel = p => p.name || T('Unbenannte Person');
-const personImg = p => `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`;
-const peopleChanged = () => { App.collectionsDirty = true; if (App.search) { App.search.data = null; if (App.cur === 'search') App.search.show(); } };
+// with cover + cover_etag Memories answers cacheably (a week) instead of cropping the face again on every request
+const personImg = p => `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}` + (p.cover ? `&cover=${p.cover}&cover_etag=${p.cover_etag || ''}` : '');
+/** album/place cover: the pre-generated 256 px preview of the cover photo (cached by the service worker) */
+const clusterImg = (b, x) => {
+  const id = x.cover || x.last_added_photo, etag = x.cover_etag || x.last_added_photo_etag;
+  return id && etag ? preview({ fileid: id, etag }, 256) : `${API}/clusters/${b}/preview?name=${encodeURIComponent(x.cluster_id)}`;
+};
+const peopleChanged = () => { markDirty(); if (App.search && App.cur === 'search') App.search.show(); };
 async function davList(url) {
   const r = await recApi(url, { method: 'PROPFIND', headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>' });
   const xml = new DOMParser().parseFromString(await r.text(), 'application/xml');
@@ -507,8 +546,17 @@ class Timeline {
     return this;
   }
   reload() { this.byId.forEach(d => { d.photos = null; }); return this.load(); }
+  /** cheap refresh: re-read the day list, keep loaded days whose photo count did not change */
+  refresh() { return this.load(); }
   setDays(list, fromCache) {
     const old = this.byId;
+    const fresh = list.filter(d => d.count > 0);
+    if (!fromCache && this.days.length && fresh.length === this.days.length && fresh.every((d, i) => d.dayid === this.days[i].dayid && d.count === this.days[i].count)) {
+      // nothing moved (the usual case when coming back to the app): keep layout and thumbnails, only take new details
+      for (const d of fresh) if (d.detail) { const day = this.byId.get(d.dayid); day.photos = d.detail; const el = this.rendered.get(day); if (el) this.fillDay(day, el); }
+      this.opts.onCount?.(this.total);
+      return;
+    }
     this.days = list.filter(d => d.count > 0).map(d => {
       const o = old.get(d.dayid);
       const day = { dayid: d.dayid, count: d.count, photos: null };
@@ -524,7 +572,8 @@ class Timeline {
   }
   layout(keepAnchor) {
     const anchor = keepAnchor ? this.anchor() : null;
-    const W = this.sc.clientWidth || innerWidth; this.w = W;
+    const W0 = this.sc.clientWidth || innerWidth; this.w = W0;
+    const W = W0 - cssPx('var(--sal)') - cssPx('var(--sar)'); // the grid is padded by the notch insets in landscape
     const gap = 2, cols = this.cols;
     this.cell = (W - gap * (cols - 1)) / cols; this.gap = gap;
     let y = 0, lastMonth = null, cum = 0;
@@ -560,6 +609,10 @@ class Timeline {
   }
   dayIndexAt(y) { const d = this.dayAt(y); return d ? this.days.indexOf(d) : -1; }
   onScroll() {
+    const now = performance.now(), st = this.sc.scrollTop;
+    if (this.lastT) this.speed = Math.abs(st - this.lastY) / Math.max(1, now - this.lastT) * 1000 / (this.sc.clientHeight || innerHeight); // screens per second
+    this.lastT = now; this.lastY = st;
+    clearTimeout(this.settleT); this.settleT = setTimeout(() => { this.speed = 0; this.render(); }, 120);
     if (this.raf) return;
     this.raf = requestAnimationFrame(() => { this.raf = null; this.render(); this.fs.update(); this.opts.onScroll?.(this.sc.scrollTop); });
   }
@@ -570,10 +623,27 @@ class Timeline {
     let i = Math.max(0, this.dayIndexAt(top));
     const want = new Set();
     for (; i < this.days.length && this.days[i].y < bot; i++) want.add(this.days[i]);
-    for (const [d, el] of this.rendered) if (!want.has(d)) { el.remove(); this.rendered.delete(d); }
+    for (const [d, el] of this.rendered) if (!want.has(d)) { for (const img of el.getElementsByTagName('img')) img.removeAttribute('src'); el.remove(); this.rendered.delete(d); }
     for (const d of want) if (!this.rendered.has(d)) { const el = this.renderDay(d); this.rendered.set(d, el); this.inner.append(el); }
+    // while flinging or dragging the fast scroller, only lay out placeholders; load once the list slows down
+    if (this.fs.dragging || this.speed > 3) return;
     const need = [...want].filter(d => !d.photos);
     if (need.length) this.fetchDays(need);
+    this.loadImages(this.sc.scrollTop - off - vh * 0.5, this.sc.scrollTop - off + vh * 1.5);
+  }
+  /** set the thumbnail URL only for rows near the screen (a day with 400 photos must not load 400 at once) */
+  loadImages(top, bot) {
+    const pitch = this.cell + this.gap;
+    for (const [d, el] of this.rendered) {
+      if (!d.photos || d.y > bot || d.y + d.h < top) continue;
+      const gy = d.y + (d.month ? 52 : 0) + 40;
+      const r0 = Math.max(0, Math.floor((top - gy) / pitch)), r1 = Math.min(d.rows - 1, Math.floor((bot - gy) / pitch));
+      const cells = el._grid.children;
+      for (let k = r0 * this.cols; k <= Math.min(d.count - 1, (r1 + 1) * this.cols - 1); k++) {
+        const img = cells[k]?._img;
+        if (img && !img.src) img.src = img._src;
+      }
+    }
   }
   renderDay(d) {
     const el = h('div', { class: 'tl-day', style: `top:${d.y}px;height:${d.h}px` });
@@ -596,7 +666,7 @@ class Timeline {
         c._p = p; p._day = d;
         const img = h('img', { decoding: 'async', alt: '' });
         img.onload = () => img.classList.add('ld');
-        img.src = preview(p, ts);
+        img._src = preview(p, ts); c._img = img; // the URL is set by loadImages() when the row comes near the screen
         c.append(img);
         if (p.isvideo) c.append(h('div', { class: 'badge' }, p.video_duration ? dur(p.video_duration) : '', icon('play', 'fill')));
         if (p.isfavorite) c.append(h('div', { class: 'fav' }, icon('star', 'fill')));
@@ -606,15 +676,23 @@ class Timeline {
       grid.append(c);
     }
     this.updateDayChk(d, el);
+    if (!this.loadQueued) { this.loadQueued = true; requestAnimationFrame(() => { this.loadQueued = false; if (!(this.fs.dragging || this.speed > 3)) { const off = this.inner.offsetTop, vh = this.sc.clientHeight || innerHeight; this.loadImages(this.sc.scrollTop - off - vh * 0.5, this.sc.scrollTop - off + vh * 1.5); } }); }
   }
   async fetchDays(days) {
     for (const d of days) if (!this.loading.has(d.dayid)) this.pending.add(d.dayid);
     if (this.fetchTimer) return;
-    this.fetchTimer = setTimeout(() => {
-      this.fetchTimer = null;
-      const ids = [...this.pending]; this.pending.clear();
-      for (let i = 0; i < ids.length; i += 12) this.fetchBatch(ids.slice(i, i + 12));
-    }, 30);
+    this.fetchTimer = setTimeout(() => { this.fetchTimer = null; this.pumpFetch(); }, 30);
+  }
+  /** at most 2 detail requests at a time, days nearest to the screen first; days that scrolled away are dropped */
+  pumpFetch() {
+    const mid = this.sc.scrollTop - this.inner.offsetTop + (this.sc.clientHeight || innerHeight) / 2;
+    for (const id of this.pending) { const d = this.byId.get(id); if (!d || d.photos || !this.rendered.has(d)) this.pending.delete(id); }
+    while ((this.inflight || 0) < 2 && this.pending.size) {
+      const ids = [...this.pending].sort((a, b) => Math.abs(this.byId.get(a).y - mid) - Math.abs(this.byId.get(b).y - mid)).slice(0, 12);
+      ids.forEach(i => this.pending.delete(i));
+      this.inflight = (this.inflight || 0) + 1;
+      this.fetchBatch(ids).finally(() => { this.inflight--; this.pumpFetch(); });
+    }
   }
   fetchBatch(ids) {
     const q = this.query ? '?' + this.query : '';
@@ -693,7 +771,7 @@ class Timeline {
     if (on) this.sel.add(p.fileid); else this.sel.delete(p.fileid);
     this.cellOf(p)?.classList.toggle('on', on);
     const el = this.rendered.get(p._day); if (el) this.updateDayChk(p._day, el);
-    if (!this.sel.size && this.selecting) this.setSelecting(false); else this.opts.onSelect?.(this.sel.size, this.selecting);
+    if (!this.sel.size && this.selecting && !this.opts.pick) this.setSelecting(false); else this.opts.onSelect?.(this.sel.size, this.selecting);
   }
   toggleDay(d) {
     if (!d.photos) return;
@@ -767,12 +845,15 @@ class Timeline {
     void t;
     if (!groups.size) { this.top.querySelector('.mem')?.remove(); return; }
     const years = [...groups.keys()].sort((a, b) => b - a);
+    const before = this.inner.offsetTop;
+    const missing = [...groups.values()].flat().filter(d => !d.photos && !this.loading.has(d.dayid));
+    if (missing.length) await this.fetchBatch(missing.map(d => d.dayid)); // all memory days in one request
     const box = h('div', { class: 'mem' });
     const old = this.top.querySelector('.mem'); if (old) old.replaceWith(box); else this.top.append(box);
     for (const y of years) {
       const ds = groups.get(y);
       await Promise.all(ds.map(d => this.ensureDay(d)));
-      const photos = ds.flatMap(d => d.photos || []).filter(p => !p.isvideo || true);
+      const photos = ds.flatMap(d => d.photos || []).filter(p => !p.isvideo); // stories show photos; video-only days get no card
       if (!photos.length) continue;
       const n = now.getFullYear() - y;
       const label = n === 1 ? T('Vor 1 Jahr') : T('Vor {n} Jahren', { n });
@@ -781,7 +862,10 @@ class Timeline {
         h('img', { src: preview(pick, 1024, false), alt: '', decoding: 'async', style: 'object-fit:cover' }), h('span', null, label));
       box.append(card);
     }
-    if (this.days.length) this.layout(true);
+    // day positions are relative to the timeline, so only the scroll offset needs fixing (no rebuild)
+    const diff = this.inner.offsetTop - before;
+    if (diff && this.sc.scrollTop > 0) this.sc.scrollTop += diff;
+    if (this.days.length) { this.render(); this.fs.update(true); }
   }
 }
 function sc_append(sc, ...els) { sc.append(...els); }
@@ -804,10 +888,12 @@ class FastScroller {
     const H = this.tl.sc.clientHeight; return { top, len: Math.max(40, H - top - bot - 44) };
   }
   update(full) {
-    const sc = this.tl.sc, max = sc.scrollHeight - sc.clientHeight;
+    const sc = this.tl.sc;
+    // reading scrollHeight/computed styles forces a layout: measure only after layout changes, not on every scroll frame
+    if (full || this.max == null || this.vh !== sc.clientHeight) { this.max = sc.scrollHeight - sc.clientHeight; this.vh = sc.clientHeight; this.g = this.geom(); full = true; }
+    const max = this.max, g = this.g;
     if (max < sc.clientHeight * 1.5) { this.el.style.display = 'none'; return; }
     this.el.style.display = '';
-    const g = this.geom();
     this.el.style.top = '0'; this.el.style.height = '100%';
     const f = Math.max(0, Math.min(1, sc.scrollTop / max));
     this.thumb.style.top = (g.top + f * g.len) + 'px';
@@ -931,7 +1017,7 @@ class Viewer {
     const lo = h('img', { src: preview(p, 256), alt: '', style: 'object-fit:cover' });
     m.append(lo);
     if (p.isvideo) {
-      const big = h('img', { class: 'hi', alt: '', src: preview(p, -1, false) }); big.onload = () => big.classList.add('ld'); m.append(big);
+      const big = h('img', { class: 'hi', alt: '', src: preview(p, 1024, false) }); big.onload = () => big.classList.add('ld'); m.append(big);
     } else {
       const hi = h('img', { class: 'hi', alt: '', decoding: 'async' });
       hi.onload = () => { hi.classList.add('ld'); if (!p.w && hi.naturalWidth) { p.w = hi.naturalWidth; p.h = hi.naturalHeight; this.refit(slide); } };
@@ -989,7 +1075,10 @@ class Viewer {
     for (const k of [i + 2, i - 2]) this.src.photoAt(k).then(p => { if (p && !p.isvideo) new Image().src = preview(p, 1024, false); }).catch(() => {});
   }
   async go(dir) {
-    const target = await this.src.photoAt(this.idx + dir);
+    if (this.going) { this.snap(); return; }
+    this.going = true;
+    let target;
+    try { target = await this.src.photoAt(this.idx + dir); } finally { this.going = false; }
     if (!target) { this.snap(); return; }
     this.stopVideo(this.slides[1]);
     this.idx += dir; this.p = target;
@@ -1175,7 +1264,7 @@ class Viewer {
   }
   async toggleFav() {
     const p = this.p, on = !p.isfavorite;
-    try { await setFavorite([p], on); this.updateChrome(); toast(on ? T('Zu Favoriten hinzugefügt') : T('Aus Favoriten entfernt'), 1500); } catch (e) { toast(T('Fehler: ') + e.message); }
+    try { if (await setFavorite([p], on)) throw new Error(); this.updateChrome(); toast(on ? T('Zu Favoriten hinzugefügt') : T('Aus Favoriten entfernt'), 1500); } catch (e) { toast(T('Favorit konnte nicht geändert werden')); }
   }
   async del() {
     const p = this.p;
@@ -1321,11 +1410,15 @@ function searchByPicture() {
 
 // ================================================================ more actions: links, download, archive, cover, date, faces
 const SHARE_BASE = () => location.origin + WEB + '/index.php/apps/memories';
-function offerLink(url, title) {
+function offerLink(url, title, onRemove) {
   const box = h('div', { class: 'linkbox' }, url);
   const s = sheet({ title: title || T('Link erstellt'), text: T('Jeder mit diesem Link kann die Fotos ansehen.'), content: box, actions: [
     ...(navigator.share ? [{ label: T('Link senden'), icon: 'share', primary: true, onClick: () => navigator.share({ url }).catch(() => {}) }] : []),
     { label: T('Link kopieren'), icon: 'link', onClick: async () => { try { await navigator.clipboard.writeText(url); toast(T('Link kopiert')); } catch (e) { toast(url, 6000); } } },
+    ...(onRemove ? [{ label: T('Link entfernen'), icon: 'x', danger: true, onClick: async () => {
+      if (!await confirmSheet(T('Link entfernen?'), T('Wer den Link hat, kann die Fotos danach nicht mehr öffnen.'), T('Entfernen'))) return;
+      try { await onRemove(); toast(T('Link entfernt')); } catch (e) { toast(errText(e)); }
+    } }] : []),
   ] });
   return s;
 }
@@ -1358,7 +1451,7 @@ async function shareLink(ps) {
   try {
     if (ps.length === 1) {
       const r = await (await api(`${API}/share/node`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: ps[0].fileid }) })).json();
-      offerLink(r.url);
+      offerLink(r.url, null, () => api(`${API}/share/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: String(r.id) }) }));
       return;
     }
     // several photos: put them into a new album and share the album (like Google Photos' shared links)
@@ -1367,8 +1460,8 @@ async function shareLink(ps) {
     const bar = App.progress(true); let n = 0;
     for (const p of ps) { try { const i = await info(p); await api(davPath(i.filename), { method: 'COPY', headers: { Destination: location.origin + albumUrl(name) + '/' + encodeURIComponent(i.basename) } }); } catch (e) {} bar(++n / ps.length); }
     App.progress(false);
-    loadAlbums(true); App.collectionsDirty = true;
-    offerLink(await albumLink({ name }), T('Album „{name}“ erstellt', { name }));
+    loadAlbums(true); markDirty();
+    offerLink(await albumLink({ name }), T('Album „{name}“ erstellt', { name }), () => removeAlbumLink({ name }));
   } catch (e) { App.progress(false); toast(T('Link konnte nicht erstellt werden')); }
 }
 async function downloadPhotos(ps) {
@@ -1380,29 +1473,31 @@ async function downloadPhotos(ps) {
   } catch (e) { toast(T('Download fehlgeschlagen')); }
 }
 async function archivePhotos(ps, on) {
-  let n = 0;
+  const ok = []; let k = 0;
   const bar = ps.length > 3 ? App.progress(true) : null;
   for (const p of ps) {
-    try { await api(`${API}/archive/${p.fileid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ archive: on }) }); n++; } catch (e) {}
-    bar?.(n / ps.length);
+    try { await api(`${API}/archive/${p.fileid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ archive: on }) }); ok.push(p); } catch (e) {}
+    bar?.(++k / ps.length);
   }
   if (bar) App.progress(false);
-  App.photosRemoved(ps.slice(0, n));
+  const n = ok.length;
+  App.photosRemoved(ok);
+  if (n < ps.length) toast(T('{n} konnten nicht geändert werden', { n: plural(ps.length - n, 'Element', 'Elemente') }), 3500);
   if (!on) App.main.reload().catch(() => {});
-  toast(on ? T('{n} archiviert', { n: plural(n, 'Element', 'Elemente') }) : T('{n} aus dem Archiv geholt', { n: plural(n, 'Element', 'Elemente') }));
+  if (n === ps.length) toast(on ? T('{n} archiviert', { n: plural(n, 'Element', 'Elemente') }) : T('{n} aus dem Archiv geholt', { n: plural(n, 'Element', 'Elemente') }));
   return n;
 }
 async function setAlbumCover(a, p) {
-  try { await api(`${API}/clusters/albums/set-cover`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: a.cluster_id, fileid: p.fileid }) }); a.cover_etag = p.etag; App.collectionsDirty = true; toast(T('Albumcover festgelegt')); }
-  catch (e) { toast(T('Fehler: ') + e.message); }
+  try { await api(`${API}/clusters/albums/set-cover`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: a.cluster_id, fileid: p.fileid }) }); a.cover_etag = p.etag; markDirty(); toast(T('Albumcover festgelegt')); }
+  catch (e) { toast(errText(e)); }
 }
 async function removeFromPerson(person, ps) {
-  let n = 0;
+  const done = [];
   for (const p of ps) {
     if (!p.faceid) continue;
-    try { await recApi(faceDav(personKey(person)) + '/' + encodeURIComponent(`${p.faceid}-${p.basename}`), { method: 'DELETE' }); n++; } catch (e) {}
+    try { await recApi(faceDav(personKey(person)) + '/' + encodeURIComponent(`${p.faceid}-${p.basename}`), { method: 'DELETE' }); done.push(p); } catch (e) {}
   }
-  const done = ps.filter(p => p.faceid).slice(0, n);
+  const n = done.length;
   for (const s of App.stack) if (s.person === person) s.tl.removePhotos(done);
   peopleChanged();
   toast(T('{n} aus „{name}“ entfernt', { n: plural(n, 'Foto', 'Fotos'), name: personLabel(person) }));
@@ -1461,7 +1556,7 @@ async function addPhotosToAlbum(a, entry) {
     if (!ps.length) return;
     const bar = App.progress(true); let n = 0, ok = 0;
     for (const p of ps) { try { const i = await info(p); await api(davPath(i.filename), { method: 'COPY', headers: { Destination: location.origin + albumUrl(a.name) + '/' + encodeURIComponent(i.basename) } }); ok++; } catch (e) {} bar(++n / ps.length); }
-    App.progress(false); loadAlbums(true); App.collectionsDirty = true;
+    App.progress(false); loadAlbums(true); markDirty();
     entry?.tl.reload().catch(() => {});
     toast(T('{n} zu „{name}“ hinzugefügt', { n: plural(ok, 'Foto', 'Fotos'), name: a.name }));
   });
@@ -1487,11 +1582,14 @@ async function openEditor(p) {
   const tabsEl = h('div', { class: 'ed-tabs' });
   const tools = h('div', { class: 'ed-tools' });
   const el = h('div', { class: 'editor' },
-    h('div', { class: 'ed-top' }, h('button', { class: 'iconbtn', onclick: () => close() }, icon('x')), h('b', null, T('Bearbeiten')), h('button', { class: 'ed-save', onclick: () => save() }, T('Speichern'))),
+    h('div', { class: 'ed-top' }, h('button', { class: 'iconbtn', onclick: () => cancel() }, icon('x')), h('b', null, T('Bearbeiten')), h('button', { class: 'ed-save', onclick: () => save() }, T('Speichern'))),
     stage, tools, tabsEl);
   document.body.append(el);
   requestAnimationFrame(() => el.classList.add('show'));
-  const close = () => { el.classList.remove('show'); setTimeout(() => el.remove(), 250); };
+  const close = () => { removeEventListener('resize', draw); el.classList.remove('show'); setTimeout(() => el.remove(), 250); };
+  const changed = () => st.rot || st.flip || st.filter !== FILTERS[0] || st.crop.x > .001 || st.crop.y > .001 || st.crop.w < .999 || st.crop.h < .999;
+  const cancel = async () => { if (!changed() || await confirmSheet(T('Änderungen verwerfen?'), '', T('Verwerfen'))) close(); };
+  const saveBtn = el.querySelector('.ed-save');
   await new Promise(r => { img.onload = r; img.onerror = r; });
   const dims = () => (st.rot % 180 ? [img.naturalHeight, img.naturalWidth] : [img.naturalWidth, img.naturalHeight]);
   let fit = { x: 0, y: 0, w: 1, h: 1 };
@@ -1558,6 +1656,7 @@ async function openEditor(p) {
     const c = st.crop; if (c.x > .001 || c.y > .001 || c.w < .999 || c.h < .999) edits.push({ edit: 'crop', x: c.x, y: c.y, width: c.w, height: c.h });
     edits.push(...st.filter.edits);
     if (!edits.length) { close(); return; }
+    if (saveBtn.disabled) return;
     const i = await info(p).catch(() => ({ basename: p.basename }));
     const name = i.basename || p.basename || 'photo.jpg';
     let ext = (name.split('.').pop() || 'jpg').toLowerCase();
@@ -1565,13 +1664,14 @@ async function openEditor(p) {
     const run = async copy => {
       const outName = editable ? name : name.replace(/\.[^.]*$/, '') + '.jpg';
       if (!editable) ext = 'jpg';
+      saveBtn.disabled = true; saveBtn.textContent = T('Wird gespeichert …');
       const bar = App.progress(true); bar(.3);
       try {
         await api(`${API}/image/edit/${p.fileid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: outName, extension: ext, edits, quality: 92, copy: copy || !editable }) });
         App.progress(false); close(); App.viewer.close?.(); infoCache.delete(p.fileid);
         toast(copy || !editable ? T('Als Kopie gespeichert') : T('Gespeichert'));
         App.main.reload().catch(() => {}); for (const s2 of App.stack) s2.tl.reload?.().catch(() => {});
-      } catch (e) { App.progress(false); toast(T('Speichern fehlgeschlagen')); }
+      } catch (e) { App.progress(false); saveBtn.disabled = false; saveBtn.textContent = T('Speichern'); toast(T('Speichern fehlgeschlagen') + ' – ' + errText(e)); }
     };
     sheet({ title: T('Änderungen speichern'), actions: [
       { label: T('Als Kopie speichern'), icon: 'copy', primary: true, onClick: () => run(true) },
@@ -1645,6 +1745,24 @@ async function lensSearch(q, limit = 200) {
     return hits.filter(x => x.score == null || x.score >= best - 0.045); // CLIP scores are relative: keep the clearly matching ones
   } catch (e) { return null; }
 }
+/** "Things" in Search: fixed topics found by the Lens model (replaces Recognize's object/landmark tags) */
+const CATEGORIES = [
+  ['Strand', 'Beach', 'a photo of a beach'], ['Berge', 'Mountains', 'a photo of mountains'], ['Essen', 'Food', 'a photo of food on a plate'],
+  ['Sonnenuntergang', 'Sunsets', 'a photo of a sunset'], ['Hunde', 'Dogs', 'a photo of a dog'], ['Katzen', 'Cats', 'a photo of a cat'],
+  ['Schnee', 'Snow', 'a photo of snow'], ['Blumen', 'Flowers', 'a photo of flowers'], ['Wald', 'Forest', 'a photo of a forest'],
+  ['Stadt', 'City', 'a photo of a city street with buildings'], ['See & Meer', 'Lakes & sea', 'a photo of a lake or the sea'], ['Autos', 'Cars', 'a photo of a car'],
+  ['Feiern', 'Parties', 'a photo of people at a party'], ['Sport', 'Sports', 'a photo of people doing sports'], ['Kinder', 'Kids', 'a photo of a child'],
+  ['Gebäude', 'Architecture', 'a photo of a famous building'], ['Tiere', 'Animals', 'a photo of an animal'], ['Pflanzen', 'Plants', 'a photo of plants'],
+  ['Dokumente', 'Documents', 'a photo of a document or a receipt'], ['Screenshots', 'Screenshots', 'a screenshot of a phone screen'],
+].map(([de, en, q]) => ({ key: en, name: LANG === 'de' ? de : en, q }));
+const CAT_MIN = 0.2; // below this even the best match is not really that topic (e.g. no cats in the library)
+const catCache = (() => { try { const c = JSON.parse(localStorage.getItem('fpCats') || '{}'); return c.ts > Date.now() - 864e5 ? c : { ts: Date.now(), m: {} }; } catch (e) { return { ts: Date.now(), m: {} }; } })();
+const saveCats = () => { try { localStorage.setItem('fpCats', JSON.stringify(catCache)); } catch (e) {} };
+const openCategory = async c => {
+  const hits = await lensSearch(c.q, 500);
+  if (!hits) { toast(T('Die Bildsuche ist gerade nicht verfügbar')); return; }
+  App.openCluster(c.name, 'lens', '', { loader: async () => hitsToDays(hits) });
+};
 const hitsToDays = hits => {
   const m = new Map();
   for (const x of hits) {
@@ -1683,8 +1801,8 @@ const App = {
       h('button', { onclick: () => addToAlbum(this.active().selected()) }, icon('album'), T('Album')),
       h('button', { onclick: () => { const tl = this.active(); sheet({ actions: photoActions(tl.selected(), tl) }); } }, icon('more'), T('Mehr')),
       this.rmAlbumBtn = h('button', { style: 'display:none', onclick: () => removeFromAlbum(this.stack[this.stack.length - 1]) }, icon('x'), T('Entfernen')),
-      h('button', { onclick: async () => { const ps = this.active().selected(); const on = ps.some(p => !p.isfavorite); await setFavorite(ps, on); toast(on ? T('Zu Favoriten hinzugefügt') : T('Aus Favoriten entfernt')); this.active().setSelecting(false); } }, icon('star'), T('Favorit')),
-      h('button', { class: 'danger', onclick: async () => { const ps = this.active().selected(); if (!await confirmSheet(T('{n} löschen?', { n: plural(ps.length, 'Element', 'Elemente') }), T('Sie werden in den Nextcloud-Papierkorb verschoben.'), T('Löschen'))) return; try { await deletePhotos(ps); toast(T('In den Papierkorb verschoben')); } catch (e) { toast(T('Löschen fehlgeschlagen')); } this.active().setSelecting(false); } }, icon('trash'), T('Löschen')));
+      h('button', { onclick: async () => { const tl = this.active(), ps = tl.selected(); const on = ps.some(p => !p.isfavorite); const failed = await setFavorite(ps, on); toast(failed ? T('{n} konnten nicht geändert werden', { n: plural(failed, 'Foto', 'Fotos') }) : on ? T('Zu Favoriten hinzugefügt') : T('Aus Favoriten entfernt')); tl.setSelecting(false); } }, icon('star'), T('Favorit')),
+      h('button', { class: 'danger', onclick: async () => { const ps = this.active().selected(); if (!await confirmSheet(T('{n} löschen?', { n: plural(ps.length, 'Element', 'Elemente') }), T('Sie werden in den Nextcloud-Papierkorb verschoben.'), T('Löschen'))) return; const tl = this.active(); try { const failed = await deletePhotos(ps); toast(failed ? T('{n} konnten nicht gelöscht werden', { n: plural(failed, 'Foto', 'Fotos') }) : T('In den Papierkorb verschoben')); } catch (e) { toast(T('Löschen fehlgeschlagen') + ' – ' + errText(e)); } tl.setSelecting(false); } }, icon('trash'), T('Löschen')));
     app.append(vPhotos, this.topbar, this.tabbar, this.selbar, h('div', { class: 'scrim' }));
     sc.append(h('div', { class: 'pad-top' }));
     this.main = new Timeline(sc, '', { memories: true, onScroll: st => this.onScroll(st), onSelect: (n, on) => this.onSelect(n, on) });
@@ -1700,11 +1818,11 @@ const App = {
       this.tabs[k].btn = b; this.tabbar.append(b);
     }
     this.tab('photos');
-    this.main.load().catch(e => toast(T('Fotos konnten nicht geladen werden: ') + e.message, 5000));
+    this.main.load().catch(e => toast(T('Fotos konnten nicht geladen werden') + ' – ' + errText(e), 5000));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       this.checkUpdate();
-      if (Date.now() - (this.lastLoad || 0) > 120000) { this.lastLoad = Date.now(); this.main.reload().catch(() => {}); }
+      if (Date.now() - (this.lastLoad || 0) > 120000) { this.lastLoad = Date.now(); this.main.refresh().catch(() => {}); markDirty(); }
     });
     this.lastLoad = Date.now();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -1749,7 +1867,7 @@ const App = {
   openViewer(tl, p) { this.viewer.show(tl, p); },
   story(photos, title, sub) { story(photos, title, sub); },
   photosChanged(ps) { this.main.photosChanged(ps); for (const s of this.stack) s.tl.photosChanged(ps); },
-  photosRemoved(ps) { this.main.removePhotos(ps); for (const s of this.stack) s.tl.removePhotos(ps); },
+  photosRemoved(ps) { this.main.removePhotos(ps); for (const s of this.stack) s.tl.removePhotos(ps); markDirty(); },
   progress(on) {
     if (!on) { this._prog?.remove(); this._prog = null; return; }
     this._prog = h('div', { class: 'progress' }, h('i')); $('#app').append(this._prog);
@@ -1767,7 +1885,7 @@ const App = {
       opts.person ? h('button', { class: 'iconbtn', onclick: () => personMenu(opts.person, entry) }, icon('more')) : null);
     view.append(sc, topbar);
     sc.append(h('div', { class: 'pad-top', style: 'height:calc(var(--topbar-h) + var(--sat) + 6px)' }));
-    const tl = new Timeline(sc, query, { loader: opts.loader, emptyText: T('Keine Fotos'), onCount: n => { subEl.textContent = plural(n, 'Element', 'Elemente'); }, onSelect: (n, on) => this.onSelect(n, on), fsBottom: 20 });
+    const tl = new Timeline(sc, query, { loader: opts.loader, pick: opts.pick, emptyText: T('Keine Fotos'), onCount: n => { subEl.textContent = plural(n, 'Element', 'Elemente'); }, onSelect: (n, on) => this.onSelect(n, on), fsBottom: 20 });
     sc.append(h('div', { class: 'pad-bot', style: 'height:calc(var(--sab) + 20px)' }));
     $('#app').insertBefore(view, this.tabbar);
     this.tabbar.classList.add('hide');
@@ -1775,7 +1893,7 @@ const App = {
     Object.assign(entry, { view, tl, topbar, titleEl, album: opts.album, person: opts.person, archive: opts.archive, pick: opts.pick });
     this.stack.push(entry);
     this.edgeSwipe(view, () => this.pop());
-    tl.loadedP = tl.load(); tl.loadedP.catch(e => toast(T('Laden fehlgeschlagen: ') + e.message));
+    tl.loadedP = tl.load(); tl.loadedP.catch(e => toast(T('Laden fehlgeschlagen') + ' – ' + errText(e)));
     return entry;
   },
   pop() {
@@ -1834,36 +1952,16 @@ class Collections {
       h('button', { class: 'qbtn', onclick: () => openMap() }, icon('pin'), T('Karte')),
       h('button', { class: 'qbtn', onclick: () => App.openCluster(T('Archiv'), 'archive=1', '', { archive: true }) }, icon('archive'), T('Archiv')),
       h('button', { class: 'qbtn', onclick: () => openTrash() }, icon('trash'), T('Papierkorb'))));
-    const people = h('div', { class: 'sec' }), places = h('div', { class: 'sec' }), albums = h('div', { class: 'sec' }), things = h('div', { class: 'sec' });
+    const albums = h('div', { class: 'sec' });
     sc.append(albums, h('div', { class: 'pad-bot' })); // people/places/things are auto-generated: they live in the search tab
-    const cl = b => getJSON(`${API}/clusters/${b}`).catch(() => []);
-    const [pp, pl, al, tg] = await Promise.all([cl('recognize'), cl('places'), loadAlbums(true), cl('tags')]);
-    if (pp.length) {
-      pp.sort((a, b) => (!!b.name - !!a.name) || b.count - a.count);
-      const row = h('div', { class: 'hrow' });
-      for (const p of pp.slice(0, 40)) row.append(h('button', { class: 'person', onclick: () => App.openCluster(personLabel(p), `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`, '', { person: p }) },
-        h('img', { src: `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name || '')));
-      people.append(h('h2', null, T('Personen')), row);
-    }
-    if (pl.length) {
-      pl.sort((a, b) => b.count - a.count);
-      const row = h('div', { class: 'hrow' });
-      for (const p of pl.slice(0, 40)) row.append(h('button', { class: 'place', onclick: () => App.openCluster(p.name, `places=${encodeURIComponent(p.cluster_id)}`) },
-        h('img', { src: `${API}/clusters/places/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name)));
-      places.append(h('h2', null, T('Orte')), row);
-    }
+    const al = await loadAlbums(true);
     const grid = h('div', { class: 'albums' }), sgrid = h('div', { class: 'albums' }), shared = h('div', { class: 'sec' });
     al.sort((a, b) => (b.last_added_photo || 0) - (a.last_added_photo || 0) || (b.created || 0) - (a.created || 0));
     for (const a of al) (a.user === UID ? grid : sgrid).append(h('button', { class: 'album', onclick: () => App.openCluster(a.name, `albums=${encodeURIComponent(a.cluster_id)}`, '', { album: a.user === UID ? a : null }) },
-      h('div', { class: 'cv' }, a.count ? h('img', { src: `${API}/clusters/albums/preview?name=${encodeURIComponent(a.cluster_id)}&c=${a.cover_etag || a.last_added_photo_etag || ''}`, loading: 'lazy', alt: '' }) : icon('album')),
+      h('div', { class: 'cv' }, a.count ? h('img', { src: clusterImg('albums', a), loading: 'lazy', alt: '' }) : icon('album')),
       h('b', null, a.name), h('small', null, plural(a.count, 'Element', 'Elemente') + (a.user !== UID ? ' · ' + (a.user_display || a.user) : ''))));
     albums.append(h('h2', null, T('Alben'), h('button', { onclick: () => newAlbumSheet() }, T('+ Neu'))), grid.children.length ? grid : h('p', { class: 'empty', style: 'padding:20px' }, T('Noch keine Alben')));
     if (sgrid.children.length) { shared.append(h('h2', null, T('Mit mir geteilt')), sgrid); albums.after(shared); }
-    if (tg.length) {
-      tg.sort((a, b) => b.count - a.count);
-      things.append(h('h2', null, T('Dinge')), h('div', { class: 'chips' }, localizeTags(tg).slice(0, 24).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name))));
-    }
-    this.data = { pp, pl, al, tg: localizeTags(tg) };
   }
 }
 
@@ -1877,7 +1975,7 @@ const MONTHS_EN = ['january', 'february', 'march', 'april', 'may', 'june', 'july
 class Search {
   constructor(view) {
     this.view = view; this.sc = h('div', { class: 'scroller' }); view.append(this.sc);
-    this.inp = h('input', { type: 'search', placeholder: T('Personen, Orte, Alben, Dinge, Datum …'), enterkeyhint: 'search', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
+    this.inp = h('input', { type: 'search', placeholder: T('Fotos, Personen, Orte …'), enterkeyhint: 'search', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
     this.res = h('div');
     this.sc.append(h('div', { class: 'pad-top' }), h('div', { class: 'searchbox' }, icon('search'), this.inp, h('button', { class: 'picsearch', 'aria-label': T('Mit einem Foto suchen'), onclick: () => searchByPicture() }, icon('camera'))), this.res, h('div', { class: 'pad-bot' }));
     this.inp.addEventListener('input', () => this.update());
@@ -1895,9 +1993,10 @@ class Search {
     if (!d) return;
     if (!q) { // suggestions
       const named = d.pp.slice().sort((a, b) => (!!b.name - !!a.name) || b.count - a.count);
-      if (named.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Personen')), h('div', { class: 'hrow' }, named.slice(0, 40).map(p => h('button', { class: 'person', onclick: () => App.openCluster(personLabel(p), `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`, '', { person: p }) }, h('img', { src: `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name || ''))))));
-      if (d.pl.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Orte')), h('div', { class: 'hrow' }, d.pl.slice().sort((a, b) => b.count - a.count).slice(0, 40).map(p => h('button', { class: 'place', onclick: () => App.openCluster(p.name, `places=${encodeURIComponent(p.cluster_id)}`) }, h('img', { src: `${API}/clusters/places/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name))))));
-      if (d.tg.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Dinge')), h('div', { class: 'chips' }, d.tg.slice().sort((a, b) => b.count - a.count).slice(0, 30).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name)))));
+      if (named.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Personen')), h('div', { class: 'hrow' }, named.slice(0, 40).map(p => h('button', { class: 'person', onclick: () => App.openCluster(personLabel(p), `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`, '', { person: p }) }, h('img', { src: personImg(p), loading: 'lazy', alt: '' }), h('div', null, p.name || ''))))));
+      if (d.pl.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Orte')), h('div', { class: 'hrow' }, d.pl.slice().sort((a, b) => b.count - a.count).slice(0, 40).map(p => h('button', { class: 'place', onclick: () => App.openCluster(p.name, `places=${encodeURIComponent(p.cluster_id)}`) }, h('img', { src: clusterImg('places', p), loading: 'lazy', alt: '' }), h('div', null, p.name))))));
+      if (lensState.ok) res.append(this.categories());
+      else if (d.tg.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Dinge')), h('div', { class: 'chips' }, d.tg.slice().sort((a, b) => b.count - a.count).slice(0, 30).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name)))));
       const years = [...new Set(App.main.days.map(x => dayDate(x.dayid).getUTCFullYear()))];
       if (years.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Jahre')), h('div', { class: 'chips' }, years.map(y => h('button', { class: 'chip', onclick: () => this.jump(Math.floor(Date.UTC(y, 11, 31) / 864e5)) }, String(y))))));
       return;
@@ -1909,14 +2008,41 @@ class Search {
       if (y && y > 1900 && y < 2100) { const last = mi >= 0 ? new Date(Date.UTC(y, mi + 1, 0)) : new Date(Date.UTC(y, 11, 31)); hits.push(h('button', { class: 'row', onclick: () => this.jump(Math.floor(last / 864e5)) }, h('div', { class: 'ph' }, icon('cal')), h('div', null, h('b', null, mi >= 0 ? F.month.format(last) : String(y)), h('small', null, T('Zur Zeitleiste springen'))))); }
     }
     const add = (list, type, img, open, sub) => { for (const x of list) if ([x.name, x.alt, x.alt2].some(n => (n || '').toLowerCase().includes(q))) hits.push(h('button', { class: 'row' + (type === T('Person') ? ' round' : '') , onclick: () => open(x) }, h('img', { src: img(x), loading: 'lazy', alt: '' }), h('div', null, h('b', null, x.name), h('small', null, type + ' · ' + plural(x.count, 'Element', 'Elemente') + (sub ? sub(x) : ''))))); };
-    add(d.pp, T('Person'), x => `${API}/clusters/recognize/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(personLabel(x), `recognize=${encodeURIComponent(UID + '/' + x.cluster_id)}`, '', { person: x }));
-    add(d.pl, T('Ort'), x => `${API}/clusters/places/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `places=${encodeURIComponent(x.cluster_id)}`));
-    add(d.al, T('Album'), x => `${API}/clusters/albums/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `albums=${encodeURIComponent(x.cluster_id)}`));
-    add(d.tg, T('Ding'), x => `${API}/clusters/tags/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `tags=${encodeURIComponent(x.cluster_id)}`));
+    add(d.pp, T('Person'), personImg, x => App.openCluster(personLabel(x), `recognize=${encodeURIComponent(UID + '/' + x.cluster_id)}`, '', { person: x }));
+    add(d.pl, T('Ort'), x => clusterImg('places', x), x => App.openCluster(x.name, `places=${encodeURIComponent(x.cluster_id)}`));
+    add(d.al, T('Album'), x => clusterImg('albums', x), x => App.openCluster(x.name, `albums=${encodeURIComponent(x.cluster_id)}`, '', { album: x.user === UID ? x : null }));
+    if (!lensState.ok) add(d.tg, T('Ding'), x => `${API}/clusters/tags/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `tags=${encodeURIComponent(x.cluster_id)}`));
     if (!hits.length) hits.push(h('div', { class: 'empty', style: 'padding:60px 32px' }, T('Keine Treffer für „{q}“', { q: this.inp.value.trim() })));
     const nOther = hits.filter(x => !x.classList.contains('empty')).length;
     res.append(...hits.slice(0, 80));
     if (q.length >= 3) this.lens(q, res, nOther);
+  }
+  /** topic tiles with a cover photo each; covers are looked up once a day and cached on the phone */
+  categories() {
+    const row = h('div', { class: 'hrow' }), sec = h('div', { class: 'sec' }, h('h2', null, T('Dinge')), row);
+    const tile = c => {
+      const x = catCache.m[c.key];
+      return h('button', { class: 'place cat', onclick: () => openCategory(c) },
+        x ? h('img', { src: `${API}/image/preview/${x.fileid}?c=${x.etag}&x=256&y=256&a=0`, loading: 'lazy', alt: '' }) : h('div', { class: 'cat-sk' }), h('div', null, c.name));
+    };
+    const shown = () => CATEGORIES.filter(c => catCache.m[c.key] !== null); // null: nothing found
+    row.append(...shown().map(tile));
+    const missing = CATEGORIES.filter(c => !(c.key in catCache.m));
+    if (missing.length && !this.catLoading) {
+      this.catLoading = true;
+      (async () => {
+        for (const c of missing) {
+          const hits = await lensSearch(c.q, 30);
+          if (hits === null) break; // service not available: keep what we have, try again later
+          catCache.m[c.key] = hits.length && hits[0].score >= CAT_MIN ? { fileid: hits[0].fileid, etag: hits[0].etag } : null;
+          saveCats();
+          if (sec.isConnected) row.replaceChildren(...shown().map(tile));
+        }
+        this.catLoading = false;
+        if (!lensState.ok && App.cur === 'search' && !this.inp.value.trim()) this.update(); // fall back to the old tags
+      })();
+    }
+    return sec;
   }
   /** semantic search ("ice cream", "Eis am Strand") through Memories Lens, shown above the name matches */
   lens(q, res, nOther) {
@@ -1929,10 +2055,13 @@ class Search {
       if (my !== this.lensSeq) return;
       if (!hits || !hits.length) { sec.remove(); return; }
       if (!nOther) res.querySelector('.empty')?.remove();
-      const title = `„${this.inp.value.trim()}“`;
-      const open = () => App.openCluster(title, 'lens', '', { loader: async () => hitsToDays(hits) });
-      sec.replaceChildren(h('h2', null, T('Fotos'), hits.length > 6 ? h('button', { onclick: open }, T('Alle {n}', { n: hits.length })) : null),
-        h('div', { class: 'lens-grid' }, hits.slice(0, 6).map(x => h('button', { class: 'cell', onclick: open }, h('img', { src: `${API}/image/preview/${x.fileid}?c=${x.etag}&x=256&y=256&a=0`, alt: '', loading: 'lazy', onload: e => e.target.classList.add('ld') })))));
+      const title = T('„{q}“', { q: this.inp.value.trim() });
+      const open = (fileid) => {
+        const entry = App.openCluster(title, 'lens', '', { loader: async () => hitsToDays(hits) });
+        if (fileid) entry.tl.loadedP.then(() => { for (const d of entry.tl.days) { const p = d.photos?.find(x => x.fileid === fileid); if (p) { App.openViewer(entry.tl, p); break; } } });
+      };
+      sec.replaceChildren(h('h2', null, T('Fotos'), hits.length > 6 ? h('button', { onclick: () => open() }, T('Alle {n}', { n: hits.length })) : null),
+        h('div', { class: 'lens-grid' }, hits.slice(0, 6).map(x => h('button', { class: 'cell', onclick: () => open(x.fileid) }, h('img', { src: `${API}/image/preview/${x.fileid}?c=${x.etag}&x=256&y=256&a=0`, alt: '', loading: 'lazy', onload: e => e.target.classList.add('ld') })))));
     }, 350);
   }
   jump(dayid) { this.inp.blur(); App.tab('photos'); setTimeout(() => App.main.scrollToDay(dayid), 50); }

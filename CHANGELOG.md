@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.0
+- Search: "Things" are now topics found by the photo search (beach, mountains, food, sunsets, documents, …) instead of Recognize's object tags
+- Faster: thumbnails are fetched in batches of up to 40 per request; only rows near the screen load; nothing loads while flinging; at most 2 day requests at a time, nearest first
+- Less server work: person/place/album covers are cacheable pre-generated previews; video posters use the 1024 px preview; coming back to the app keeps the loaded timeline
+- The phone keeps up to 20,000 thumbnails and 400 large previews
+- Fixed: after a partly failed archive/remove/delete, the wrong photos disappeared from the view; failures are now reported
+- Fixed: Search showed deleted albums and missed new ones
+- Fixed: picking photos for an album ended when the last one was deselected
+- Fixed: albums opened from Search had no menu
+- Fixed: the editor gave no feedback while saving (and could save twice), kept running after closing, and closed without asking when there were changes
+- Fixed: grid cells were not square in landscape on phones with a notch
+- Share links can be removed again
+- Tapping a photo in the search results opens that photo
+- Clear error messages instead of HTTP codes; larger touch areas
+
 ## 1.7.0
 - Search with a photo: take a picture, or choose one from the phone, and see the photos in your library that look like it (camera button in the search field)
 - "Similar photos" for any photo, in the viewer and selection menus
