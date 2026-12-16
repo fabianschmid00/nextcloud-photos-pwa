@@ -1,0 +1,1318 @@
+/* Fotos – mobile photo app for Nextcloud Memories. Vanilla JS, no build step. */
+(() => {
+'use strict';
+
+// ---------------------------------------------------------------- setup
+const H = document.documentElement;
+const UID = H.dataset.uid, UNAME = H.dataset.name || UID, WEB = H.dataset.webroot || '';
+let TOKEN = H.dataset.token;
+const API = WEB + '/index.php/apps/memories/api';
+const DAV = WEB + '/remote.php/dav';
+const DPR = Math.min(window.devicePixelRatio || 1, 3);
+const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+try { // test hook: simulate iPhone safe areas in a desktop browser: localStorage.fpTest = "59,34"
+  const t = localStorage.getItem('fpTest');
+  if (t) { const [a, b] = t.split(','); H.classList.add('fp-test'); H.style.setProperty('--t-sat', (+a || 0) + 'px'); H.style.setProperty('--t-sab', (+b || 0) + 'px'); }
+} catch (e) {}
+
+// block page zoom (iOS ignores user-scalable=no); our own pinch handlers use these events
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+
+const $ = (s, el = document) => el.querySelector(s);
+// the server is small: retry thumbnails/previews that failed under load (twice, with back-off)
+document.addEventListener('error', e => {
+  const t = e.target;
+  if (t.tagName !== 'IMG' || !/\/apps\/memories\/api\/(image|clusters)\//.test(t.src)) return;
+  const n = (t._retry || 0) + 1; if (n > 2) return; t._retry = n;
+  setTimeout(() => { t.src = t.src.replace(/&r=\d+$/, '') + '&r=' + n; }, 900 * n);
+}, true);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style') el.style.cssText = v;
+    else if (k === 'html') el.innerHTML = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c));
+  return el;
+}
+
+// Feather-style icons (MIT), drawn as stroke SVG
+const ICONS = {
+  photos: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+  collections: '<rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>',
+  share: '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  x: '<path d="M18 6L6 18"/><path d="M6 6l12 12"/>',
+  plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
+  play: '<polygon points="6 4 20 12 6 20 6 4"/>',
+  pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  vol: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+  mute: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M23 9l-6 6"/><path d="M17 9l6 6"/>',
+  album: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8"/><path d="M8 12h8"/>',
+  video: '<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+  pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>',
+  updown: '<path d="M7 9l5-5 5 5"/><path d="M7 15l5 5 5-5"/>',
+  refresh: '<path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+  ext: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+};
+const icon = (n, cls = '') => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i ' + cls); s.innerHTML = ICONS[n]; return s; };
+
+// ---------------------------------------------------------------- formatting (Memories stores local time as UTC epoch)
+const fmt = (o) => new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', ...o });
+const F = {
+  dayH: fmt({ weekday: 'short', day: 'numeric', month: 'short' }), dayHY: fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+  month: fmt({ month: 'long', year: 'numeric' }), monthS: fmt({ month: 'short', year: 'numeric' }),
+  full: fmt({ day: 'numeric', month: 'long', year: 'numeric' }), time: fmt({ hour: '2-digit', minute: '2-digit' }),
+  wday: fmt({ weekday: 'long' }), long: fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+};
+const dayDate = id => new Date(id * 864e5);
+const nowYear = new Date().getFullYear();
+const todayId = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+const monthKey = id => { const d = dayDate(id); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+const dur = s => { s = Math.round(s || 0); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
+const size = b => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+// ---------------------------------------------------------------- network
+async function refreshToken() {
+  const r = await fetch(WEB + '/index.php/csrftoken', { credentials: 'same-origin' });
+  if (r.ok) TOKEN = (await r.json()).token;
+}
+async function api(url, opts = {}, retry = true) {
+  const r = await fetch(url, { credentials: 'same-origin', ...opts, headers: { requesttoken: TOKEN, 'OCS-APIRequest': 'true', ...(opts.headers || {}) } });
+  if (r.status === 401) { location.reload(); throw new Error('Nicht angemeldet'); }
+  if (r.status === 412 && retry) { await refreshToken(); return api(url, opts, false); }
+  if (!r.ok && !opts.allow?.includes(r.status)) throw new Error('HTTP ' + r.status);
+  return r;
+}
+const getJSON = async (url) => (await api(url)).json();
+const preview = (p, s, square = true) => `${API}/image/preview/${p.fileid}?c=${p.etag}&x=${s}&y=${s}&a=${square ? 0 : 1}`;
+const thumbSize = () => 256; // 256px squares are pre-generated on the server for every photo; other sizes are rendered on demand (slow)
+const streamUrl = p => `${API}/stream/${p.fileid}`;
+const davPath = f => DAV + '/files/' + encodeURIComponent(UID) + f.split('/').map(encodeURIComponent).join('/');
+
+const infoCache = new Map();
+async function info(p) {
+  if (!infoCache.has(p.fileid)) infoCache.set(p.fileid, getJSON(`${API}/image/info/${p.fileid}?tags=1`).catch(e => { infoCache.delete(p.fileid); throw e; }));
+  return infoCache.get(p.fileid);
+}
+
+let CONFIG = {};
+const configReady = getJSON(API + '/config').then(c => (CONFIG = c)).catch(() => ({}));
+
+// ---------------------------------------------------------------- UI helpers
+let toastTimer;
+function toast(msg, ms = 2600) {
+  let t = $('.toast'); if (!t) { t = h('div', { class: 'toast' }); document.body.append(t); }
+  t.textContent = msg; requestAnimationFrame(() => t.classList.add('show'));
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+/** bottom sheet; actions: [{label, icon, danger, primary, onClick, keep}] ; returns {close, el} */
+function sheet({ title, text, actions = [], content, onClose }) {
+  const bg = h('div', { class: 'sheet-bg' }), el = h('div', { class: 'sheet' }, h('div', { class: 'grab' }));
+  if (title) el.append(h('h3', null, title));
+  if (text) el.append(h('p', null, text));
+  if (content) el.append(content);
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; onClose?.(); el.classList.remove('show'); bg.classList.remove('show'); setTimeout(() => { el.remove(); bg.remove(); }, 300); };
+  for (const a of actions) {
+    const b = h('button', { class: 'act' + (a.danger ? ' danger' : '') + (a.primary ? ' primary' : ''), onclick: async () => { if (!a.keep) close(); await a.onClick?.(b); } }, a.icon ? icon(a.icon) : null, a.label);
+    a.el = b; el.append(b);
+  }
+  bg.onclick = close;
+  // swipe down to close
+  let sy = null; el.addEventListener('touchstart', e => { sy = el.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  el.addEventListener('touchmove', e => { if (sy == null) return; const dy = e.touches[0].clientY - sy; if (dy > 0) { el.style.transition = 'none'; el.style.transform = `translateY(${dy}px)`; } }, { passive: true });
+  el.addEventListener('touchend', e => { if (sy == null) return; const dy = e.changedTouches[0].clientY - sy; el.style.transition = ''; el.style.transform = ''; if (dy > 90) close(); sy = null; });
+  document.body.append(bg, el);
+  requestAnimationFrame(() => { bg.classList.add('show'); el.classList.add('show'); });
+  return { close, el };
+}
+const confirmSheet = (title, text, label, danger = true) => new Promise(res => {
+  let v = false;
+  sheet({ title, text, onClose: () => res(v), actions: [{ label, danger, primary: !danger, icon: danger ? 'trash' : 'check', onClick: () => { v = true; } }, { label: 'Abbrechen' }] });
+});
+
+// ---------------------------------------------------------------- actions on photos
+async function setFavorite(photos, on) {
+  for (const p of photos) {
+    const i = await info(p);
+    const body = `<?xml version="1.0"?><d:propertyupdate xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:set><d:prop><oc:favorite>${on ? 1 : 0}</oc:favorite></d:prop></d:set></d:propertyupdate>`;
+    await api(davPath(i.filename), { method: 'PROPPATCH', body, headers: { 'Content-Type': 'application/xml' } });
+    if (on) p.isfavorite = 1; else delete p.isfavorite;
+  }
+  App.photosChanged(photos);
+}
+async function deletePhotos(photos) {
+  for (const p of photos) await api(`${API}/image/delete/${p.fileid}`, { method: 'DELETE' });
+  App.photosRemoved(photos);
+}
+async function fetchFile(p) {
+  const r = await api(streamUrl(p));
+  const blob = await r.blob();
+  const i = await info(p).catch(() => ({}));
+  return new File([blob], i.basename || p.basename || ('foto-' + p.fileid), { type: blob.type || i.mimetype || 'application/octet-stream' });
+}
+/** Share via the iOS share sheet (save to camera roll, messengers, …). The files must be fetched first;
+ *  if that takes too long iOS rejects share() without a fresh tap, so we then offer a "Teilen" button. */
+async function sharePhotos(photos) {
+  if (!photos.length) return;
+  if (!navigator.canShare) { toast('Teilen wird hier nicht unterstützt'); return; }
+  let files = null, s = null;
+  const doShare = async () => { try { await navigator.share({ files }); } catch (e) { if (e.name !== 'AbortError') toast('Teilen fehlgeschlagen'); } };
+  const offerButton = (label) => {
+    const act = { label, icon: 'share', primary: true, onClick: doShare };
+    s = sheet({ title: photos.length > 1 ? plural(photos.length, 'Foto', 'Fotos') + ' teilen' : 'Teilen', actions: [act, { label: 'Abbrechen' }] });
+    act.el.disabled = !files; return act;
+  };
+  let act = null;
+  const slow = setTimeout(() => { act = offerButton('Wird vorbereitet …'); }, 900);
+  try { files = await Promise.all(photos.map(fetchFile)); } catch (e) { clearTimeout(slow); s?.close(); toast('Datei konnte nicht geladen werden'); return; }
+  clearTimeout(slow);
+  if (act) { act.el.disabled = false; act.el.lastChild.textContent = 'Teilen'; return; }
+  try { await navigator.share({ files }); } catch (e) {
+    if (e.name === 'NotAllowedError') offerButton('Teilen'); // iOS needs a fresh tap
+    else if (e.name !== 'AbortError') toast('Teilen fehlgeschlagen');
+  }
+}
+let albumsCache = null;
+async function loadAlbums(force) {
+  if (!albumsCache || force) albumsCache = getJSON(API + '/clusters/albums').catch(() => []);
+  return albumsCache;
+}
+async function createAlbum(name) {
+  await api(`${DAV}/photos/${encodeURIComponent(UID)}/albums/${encodeURIComponent(name)}`, { method: 'MKCOL' });
+  await loadAlbums(true);
+}
+async function addToAlbum(photos) {
+  const albums = (await loadAlbums()).filter(a => a.user === UID);
+  const pick = async (name) => {
+    let n = 0;
+    for (const p of photos) {
+      const i = await info(p);
+      const r = await api(davPath(i.filename), { method: 'COPY', headers: { Destination: location.origin + `${DAV}/photos/${encodeURIComponent(UID)}/albums/${encodeURIComponent(name)}/${encodeURIComponent(i.basename)}` }, allow: [409, 412] });
+      if (r.ok) n++;
+    }
+    toast(`${plural(n, 'Foto', 'Fotos')} zu „${name}“ hinzugefügt`);
+    loadAlbums(true); App.collectionsDirty = true;
+  };
+  const content = h('div');
+  const s = sheet({ title: 'Zu Album hinzufügen', content });
+  content.append(h('button', { class: 'act primary', onclick: () => { s.close(); newAlbumSheet(pick); } }, icon('plus'), 'Neues Album'));
+  for (const a of albums) content.append(h('button', { class: 'act', onclick: () => { s.close(); pick(a.name); } }, icon('album'), a.name));
+}
+function newAlbumSheet(after) {
+  const inp = h('input', { class: 'txt', placeholder: 'Albumname', enterkeyhint: 'done' });
+  const go = async () => { const n = inp.value.trim(); if (!n) return; s.close(); try { await createAlbum(n); await after?.(n); App.collectionsDirty = true; App.collections?.render(); } catch (e) { toast('Album konnte nicht erstellt werden'); } };
+  const s = sheet({ title: 'Neues Album', content: inp, actions: [{ label: 'Erstellen', icon: 'check', primary: true, onClick: go, keep: true }, { label: 'Abbrechen' }] });
+  inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  setTimeout(() => inp.focus(), 300);
+}
+
+// upload from the phone's photo library into the Memories timeline folder
+async function upload(files) {
+  await configReady;
+  const dir = ((CONFIG.timeline_path || '/Photos').split(';')[0] || '/Photos').replace(/\/$/, '');
+  const bar = App.progress(true);
+  let done = 0, failed = 0;
+  for (const f of files) {
+    let name = f.name || ('IMG_' + Date.now() + '.jpg');
+    for (let n = 1; n < 50; n++) {
+      const url = davPath(dir + '/' + name);
+      const st = await new Promise(res => {
+        const x = new XMLHttpRequest();
+        x.open('PUT', url); x.setRequestHeader('requesttoken', TOKEN); x.setRequestHeader('If-None-Match', '*');
+        if (f.lastModified) x.setRequestHeader('X-OC-Mtime', String(Math.floor(f.lastModified / 1000)));
+        x.upload.onprogress = e => bar((done + e.loaded / e.total) / files.length);
+        x.onload = () => res(x.status); x.onerror = () => res(0);
+        x.send(f);
+      });
+      if (st === 412) { name = f.name.replace(/(\.[^.]*)?$/, ` (${n})$1`); continue; }
+      if (st >= 200 && st < 300) done++; else failed++;
+      break;
+    }
+    bar(done / files.length);
+  }
+  App.progress(false);
+  toast(failed ? `${done} hochgeladen, ${failed} fehlgeschlagen` : `${plural(done, 'Datei', 'Dateien')} hochgeladen`);
+  App.main.reload();
+}
+function pickUpload() {
+  const i = h('input', { type: 'file', accept: 'image/*,video/*', multiple: true, style: 'display:none' });
+  i.onchange = () => { if (i.files.length) upload([...i.files]); i.remove(); };
+  document.body.append(i); i.click();
+}
+
+// ================================================================ Timeline (virtualized photo grid)
+const COLS = [3, 4, 5, 7];
+class Timeline {
+  /** query: extra /api/days params ("albums=…"), opts: {memories, title} */
+  constructor(scroller, query = '', opts = {}) {
+    this.sc = scroller; this.query = query; this.opts = opts;
+    this.colsIdx = +(localStorage.getItem('fpCols') ?? 1); if (!COLS[this.colsIdx]) this.colsIdx = 1;
+    this.days = []; this.byId = new Map(); this.rendered = new Map(); this.pending = new Set(); this.loading = new Map();
+    this.sel = new Set(); this.selecting = false;
+    this.inner = h('div', { class: 'tl' });
+    this.top = h('div'); // header area (padding + memories)
+    sc_append(scroller, this.top, this.inner);
+    this.fs = new FastScroller(this);
+    scroller.addEventListener('scroll', () => this.onScroll(), { passive: true });
+    new ResizeObserver(() => { if (this.sc.clientWidth && this.sc.clientWidth !== this.w) this.layout(true); }).observe(scroller);
+    this.bindGestures();
+  }
+  get cols() { return COLS[this.colsIdx]; }
+  async load() {
+    const cacheKey = 'fpDays:' + this.query;
+    if (!this.days.length && this.query === '') {
+      try { const c = JSON.parse(localStorage.getItem(cacheKey) || 'null'); if (c) this.setDays(c, true); } catch (e) {}
+    }
+    const q = this.query ? '?' + this.query : '';
+    const list = await getJSON(API + '/days' + q);
+    if (this.query === '') try { localStorage.setItem(cacheKey, JSON.stringify(list.map(d => ({ dayid: d.dayid, count: d.count })))); } catch (e) {}
+    this.loaded = true;
+    this.setDays(list);
+    if (this.opts.memories) this.buildMemories();
+    return this;
+  }
+  reload() { this.byId.forEach(d => { d.photos = null; }); return this.load(); }
+  setDays(list, fromCache) {
+    const old = this.byId;
+    this.days = list.filter(d => d.count > 0).map(d => {
+      const o = old.get(d.dayid);
+      const day = { dayid: d.dayid, count: d.count, photos: null };
+      if (d.detail) day.photos = d.detail; else if (o && o.photos && o.count === d.count && !fromCache) day.photos = o.photos;
+      return day;
+    });
+    this.byId = new Map(this.days.map(d => [d.dayid, d]));
+    this.total = this.days.reduce((a, d) => a + d.count, 0);
+    for (const [, el] of this.rendered) el.remove();
+    this.rendered.clear();
+    this.layout();
+    this.opts.onCount?.(this.total);
+  }
+  layout(keepAnchor) {
+    const anchor = keepAnchor ? this.anchor() : null;
+    const W = this.sc.clientWidth || innerWidth; this.w = W;
+    const gap = 2, cols = this.cols;
+    this.cell = (W - gap * (cols - 1)) / cols; this.gap = gap;
+    let y = 0, lastMonth = null, cum = 0;
+    for (const d of this.days) {
+      const mk = monthKey(d.dayid);
+      d.month = mk !== lastMonth; lastMonth = mk;
+      d.y = y; d.start = cum; cum += d.count;
+      d.rows = Math.ceil(d.count / cols);
+      d.h = (d.month ? 52 : 0) + 40 + d.rows * this.cell + (d.rows - 1) * gap + 6;
+      y += d.h;
+    }
+    this.height = y;
+    this.inner.style.height = y + 'px';
+    for (const [, el] of this.rendered) el.remove();
+    this.rendered.clear();
+    if (!this.days.length && this.loaded && !this.emptyEl) {
+      this.emptyEl = h('div', { class: 'empty' }, icon('photos'), h('div', null, this.opts.emptyText || 'Keine Fotos'));
+      this.inner.append(this.emptyEl);
+    } else if (this.days.length && this.emptyEl) { this.emptyEl.remove(); this.emptyEl = null; }
+    if (anchor) this.sc.scrollTop = anchor.day.y + this.inner.offsetTop + anchor.off * (anchor.day.h);
+    this.render(); this.fs.update(true);
+  }
+  anchor() {
+    const st = this.sc.scrollTop - this.inner.offsetTop + this.sc.clientHeight / 3;
+    const d = this.dayAt(st); if (!d) return null;
+    return { day: d, off: (st - d.y) / d.h - (this.sc.clientHeight / 3) / d.h };
+  }
+  dayAt(y) { // binary search
+    const a = this.days; let lo = 0, hi = a.length - 1;
+    if (!a.length) return null;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m].y <= y) lo = m; else hi = m - 1; }
+    return a[lo];
+  }
+  dayIndexAt(y) { const d = this.dayAt(y); return d ? this.days.indexOf(d) : -1; }
+  onScroll() {
+    if (this.raf) return;
+    this.raf = requestAnimationFrame(() => { this.raf = null; this.render(); this.fs.update(); this.opts.onScroll?.(this.sc.scrollTop); });
+  }
+  render() {
+    if (!this.days.length) return;
+    const off = this.inner.offsetTop, vh = this.sc.clientHeight || innerHeight;
+    const top = this.sc.scrollTop - off - vh * 0.75, bot = this.sc.scrollTop - off + vh * 1.75;
+    let i = Math.max(0, this.dayIndexAt(top));
+    const want = new Set();
+    for (; i < this.days.length && this.days[i].y < bot; i++) want.add(this.days[i]);
+    for (const [d, el] of this.rendered) if (!want.has(d)) { el.remove(); this.rendered.delete(d); }
+    for (const d of want) if (!this.rendered.has(d)) { const el = this.renderDay(d); this.rendered.set(d, el); this.inner.append(el); }
+    const need = [...want].filter(d => !d.photos);
+    if (need.length) this.fetchDays(need);
+  }
+  renderDay(d) {
+    const el = h('div', { class: 'tl-day', style: `top:${d.y}px;height:${d.h}px` });
+    const dt = dayDate(d.dayid);
+    if (d.month) el.append(h('div', { class: 'tl-month' }, F.month.format(dt)));
+    const chk = h('button', { class: 'chk', onclick: (e) => { e.stopPropagation(); this.toggleDay(d); } });
+    el.append(h('div', { class: 'tl-head' }, h('span', null, (dt.getUTCFullYear() === nowYear ? F.dayH : F.dayHY).format(dt)), chk));
+    const grid = h('div', { class: 'tl-grid', style: `grid-template-columns:repeat(${this.cols},1fr);grid-auto-rows:${this.cell}px` });
+    el.append(grid); el._grid = grid; el._chk = chk;
+    this.fillDay(d, el);
+    return el;
+  }
+  fillDay(d, el) {
+    const grid = el._grid; grid.textContent = '';
+    const ts = thumbSize(this.cell);
+    for (let k = 0; k < d.count; k++) {
+      const p = d.photos?.[k];
+      const c = h('div', { class: 'cell' });
+      if (p) {
+        c._p = p; p._day = d;
+        const img = h('img', { decoding: 'async', alt: '' });
+        img.onload = () => img.classList.add('ld');
+        img.src = preview(p, ts);
+        c.append(img);
+        if (p.isvideo) c.append(h('div', { class: 'badge' }, p.video_duration ? dur(p.video_duration) : '', icon('play', 'fill')));
+        if (p.isfavorite) c.append(h('div', { class: 'fav' }, icon('star', 'fill')));
+        c.append(h('div', { class: 'sel' }));
+        if (this.sel.has(p.fileid)) c.classList.add('on');
+      }
+      grid.append(c);
+    }
+    this.updateDayChk(d, el);
+  }
+  async fetchDays(days) {
+    for (const d of days) if (!this.loading.has(d.dayid)) this.pending.add(d.dayid);
+    if (this.fetchTimer) return;
+    this.fetchTimer = setTimeout(() => {
+      this.fetchTimer = null;
+      const ids = [...this.pending]; this.pending.clear();
+      for (let i = 0; i < ids.length; i += 12) this.fetchBatch(ids.slice(i, i + 12));
+    }, 30);
+  }
+  fetchBatch(ids) {
+    const q = this.query ? '?' + this.query : '';
+    const pr = getJSON(`${API}/days/${ids.join(',')}${q}`).then(list => {
+      const g = new Map(ids.map(i => [i, []]));
+      for (const p of list) g.get(p.dayid)?.push(p);
+      let relayout = false;
+      for (const [id, photos] of g) {
+        const d = this.byId.get(id); if (!d) continue;
+        d.photos = photos;
+        if (photos.length !== d.count) { d.count = photos.length; relayout = true; }
+      }
+      if (relayout) { this.days = this.days.filter(d => d.count > 0); this.total = this.days.reduce((a, d) => a + d.count, 0); this.layout(true); }
+      else for (const id of ids) { const d = this.byId.get(id), el = d && this.rendered.get(d); if (el) this.fillDay(d, el); }
+    }).catch(e => console.warn(e)).finally(() => ids.forEach(i => this.loading.delete(i)));
+    ids.forEach(i => this.loading.set(i, pr));
+    return pr;
+  }
+  async ensureDay(d) {
+    if (d.photos) return d;
+    if (this.loading.has(d.dayid)) await this.loading.get(d.dayid);
+    if (!d.photos) await this.fetchBatch([d.dayid]);
+    return d;
+  }
+  // global index <-> photo (for the viewer)
+  dayOfIndex(i) {
+    const a = this.days; let lo = 0, hi = a.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m].start <= i) lo = m; else hi = m - 1; }
+    return a[lo];
+  }
+  async photoAt(i) {
+    if (i < 0 || i >= this.total) return null;
+    const d = await this.ensureDay(this.dayOfIndex(i));
+    return d.photos[i - d.start] || null;
+  }
+  indexOf(p) { const d = p._day; return d ? d.start + d.photos.indexOf(p) : -1; }
+  cellOf(p) {
+    const d = p._day, el = d && this.rendered.get(d); if (!el) return null;
+    return el._grid.children[d.photos.indexOf(p)] || null;
+  }
+  rectOf(p) {
+    const c = this.cellOf(p); if (!c) return null;
+    const r = c.getBoundingClientRect();
+    const vh = innerHeight; if (r.bottom < 0 || r.top > vh) return null;
+    return r;
+  }
+  reveal(p) { // scroll so the photo is visible (after closing the viewer)
+    const d = p._day; if (!d) return;
+    const k = d.photos.indexOf(p), row = Math.floor(k / this.cols);
+    const y = this.inner.offsetTop + d.y + (d.month ? 52 : 0) + 40 + row * (this.cell + this.gap);
+    const st = this.sc.scrollTop, vh = this.sc.clientHeight;
+    const topLim = 110, botLim = vh - 130 - this.cell;
+    if (y - st < topLim) this.sc.scrollTop = y - topLim; else if (y - st > botLim) this.sc.scrollTop = y - botLim;
+    this.render();
+  }
+  scrollToDay(id) {
+    const d = this.days.find(x => x.dayid <= id) || this.days[this.days.length - 1];
+    if (d) this.sc.scrollTop = this.inner.offsetTop + d.y - 100;
+  }
+  // ---- mutations
+  photosChanged(ps) { const ds = new Set(ps.map(p => p._day).filter(Boolean)); for (const d of ds) { const el = this.rendered.get(d); if (el) this.fillDay(d, el); } }
+  removePhotos(ps) {
+    const ids = new Set(ps.map(p => p.fileid));
+    let n = 0;
+    for (const d of this.days) if (d.photos) { const before = d.photos.length; d.photos = d.photos.filter(p => !ids.has(p.fileid)); const diff = before - d.photos.length; if (diff) { d.count -= diff; n += diff; } }
+    if (n) { this.days = this.days.filter(d => d.count > 0); this.byId = new Map(this.days.map(d => [d.dayid, d])); this.total -= n; this.layout(true); this.opts.onCount?.(this.total); }
+  }
+  // ---- selection
+  setSelecting(on) {
+    this.selecting = on; this.sc.classList.toggle('selecting', on);
+    if (!on) { this.sel.clear(); for (const [d, el] of this.rendered) { for (const c of el._grid.children) c.classList.remove('on'); this.updateDayChk(d, el); } }
+    this.opts.onSelect?.(this.sel.size, on);
+  }
+  toggle(p, force) {
+    const on = force ?? !this.sel.has(p.fileid);
+    if (on) this.sel.add(p.fileid); else this.sel.delete(p.fileid);
+    this.cellOf(p)?.classList.toggle('on', on);
+    const el = this.rendered.get(p._day); if (el) this.updateDayChk(p._day, el);
+    if (!this.sel.size && this.selecting) this.setSelecting(false); else this.opts.onSelect?.(this.sel.size, this.selecting);
+  }
+  toggleDay(d) {
+    if (!d.photos) return;
+    const all = d.photos.every(p => this.sel.has(p.fileid));
+    for (const p of d.photos) this.toggle(p, !all);
+  }
+  updateDayChk(d, el) { el._chk?.classList.toggle('on', !!d.photos && d.photos.length > 0 && d.photos.every(p => this.sel.has(p.fileid))); }
+  selected() { const out = []; for (const d of this.days) if (d.photos) for (const p of d.photos) if (this.sel.has(p.fileid)) out.push(p); return out; }
+  // ---- gestures: tap, long-press (+drag) to select, pinch to change the grid size
+  bindGestures() {
+    const sc = this.sc;
+    sc.addEventListener('click', e => {
+      if (this.suppressClick) { this.suppressClick = false; return; }
+      const c = e.target.closest('.cell'); if (!c || !c._p) return;
+      if (this.selecting) this.toggle(c._p); else App.openViewer(this, c._p);
+    });
+    let lp = null;
+    const cellAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest('.cell'); };
+    sc.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      const c = e.target.closest('.cell'); if (!c || !c._p) return;
+      lp = { x: e.clientX, y: e.clientY, c, fired: false, t: setTimeout(() => {
+        lp.fired = true; this.suppressClick = true;
+        if (!this.selecting) this.setSelecting(true);
+        lp.mode = !this.sel.has(c._p.fileid);
+        this.toggle(c._p, lp.mode); lp.last = c;
+      }, 420) };
+    });
+    const cancel = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+    sc.addEventListener('pointermove', e => {
+      if (!lp) return;
+      if (!lp.fired) { if (Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) cancel(); return; }
+      if (e.pointerType === 'mouse') { const c = cellAt(e.clientX, e.clientY); if (c && c._p && c !== lp.last) { this.toggle(c._p, lp.mode); lp.last = c; } }
+    });
+    sc.addEventListener('pointerup', () => { if (lp && lp.fired) setTimeout(() => { this.suppressClick = false; }, 400); cancel(); });
+    sc.addEventListener('pointercancel', () => { if (lp && !lp.fired) cancel(); });
+    // touch drag-select after long press (prevent scrolling while dragging)
+    sc.addEventListener('touchmove', e => {
+      if (!lp || !lp.fired) return;
+      e.preventDefault();
+      const t = e.touches[0]; const c = cellAt(t.clientX, t.clientY);
+      if (c && c._p && c !== lp.last) { this.toggle(c._p, lp.mode); lp.last = c; }
+      const r = sc.getBoundingClientRect(); // autoscroll near edges
+      if (t.clientY < r.top + 120) sc.scrollTop -= 12; else if (t.clientY > r.bottom - 120) sc.scrollTop += 12;
+    }, { passive: false });
+    sc.addEventListener('touchend', () => { if (lp && lp.fired) { setTimeout(() => { this.suppressClick = false; }, 400); clearTimeout(lp.t); lp = null; } });
+    sc.addEventListener('contextmenu', e => e.preventDefault());
+    // pinch (iOS gesture events) / ctrl+wheel to change columns
+    let g = null;
+    sc.addEventListener('gesturestart', e => { e.preventDefault(); cancel(); g = { s: 1 }; this.inner.style.transformOrigin = `50% ${sc.scrollTop - this.inner.offsetTop + e.clientY}px`; });
+    sc.addEventListener('gesturechange', e => { e.preventDefault(); if (!g) return; g.s = e.scale; this.inner.style.transform = `scale(${Math.max(.6, Math.min(1.6, e.scale))})`; });
+    sc.addEventListener('gestureend', e => { e.preventDefault(); if (!g) return; this.inner.style.transform = ''; this.zoomBy(g.s > 1.12 ? -1 : g.s < .88 ? 1 : 0); g = null; });
+    sc.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); if (this.wheelLock) return; this.wheelLock = true; setTimeout(() => { this.wheelLock = false; }, 250); this.zoomBy(e.deltaY < 0 ? -1 : 1); }, { passive: false });
+  }
+  zoomBy(dir) {
+    const n = this.colsIdx + dir; if (!dir || !COLS[n]) return;
+    this.colsIdx = n; localStorage.setItem('fpCols', n);
+    this.inner.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 220 });
+    this.layout(true);
+  }
+  // ---- "Rückblicke": photos from this day in earlier years
+  async buildMemories() {
+    const t = todayId(), now = new Date();
+    const groups = new Map();
+    for (const d of this.days) {
+      const dt = dayDate(d.dayid), y = dt.getUTCFullYear();
+      if (y >= now.getFullYear()) continue;
+      const same = Math.floor(Date.UTC(y, now.getMonth(), now.getDate()) / 864e5);
+      if (Math.abs(d.dayid - same) <= 3) { if (!groups.has(y)) groups.set(y, []); groups.get(y).push(d); }
+    }
+    void t;
+    if (!groups.size) { this.top.querySelector('.mem')?.remove(); return; }
+    const years = [...groups.keys()].sort((a, b) => b - a);
+    const box = h('div', { class: 'mem' });
+    const old = this.top.querySelector('.mem'); if (old) old.replaceWith(box); else this.top.append(box);
+    for (const y of years) {
+      const ds = groups.get(y);
+      await Promise.all(ds.map(d => this.ensureDay(d)));
+      const photos = ds.flatMap(d => d.photos || []).filter(p => !p.isvideo || true);
+      if (!photos.length) continue;
+      const n = now.getFullYear() - y;
+      const label = n === 1 ? 'Vor 1 Jahr' : `Vor ${n} Jahren`;
+      const pick = photos.slice().sort((a, b) => (b.w * b.h > 0) - (a.w * a.h > 0))[Math.floor(photos.length / 2)] || photos[0];
+      const card = h('button', { class: 'mem-card', onclick: () => App.story(photos, label, F.full.format(dayDate(ds[0].dayid))) },
+        h('img', { src: preview(pick, 1024, false), alt: '', decoding: 'async', style: 'object-fit:cover' }), h('span', null, label));
+      box.append(card);
+    }
+    if (this.days.length) this.layout(true);
+  }
+}
+function sc_append(sc, ...els) { sc.append(...els); }
+
+// ---------------------------------------------------------------- fast scroller (drag on the right edge, year labels)
+class FastScroller {
+  constructor(tl) {
+    this.tl = tl;
+    this.el = h('div', { class: 'fs' });
+    this.thumb = h('div', { class: 'fs-thumb' }, icon('updown'));
+    this.bubble = h('div', { class: 'fs-bubble' });
+    this.el.append(this.thumb, this.bubble);
+    tl.sc.parentElement.append(this.el);
+    this.years = [];
+    this.thumb.addEventListener('pointerdown', e => this.start(e));
+  }
+  geom() {
+    const top = this.tl.opts.fsTop ?? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-h')) + safeTop() + 8);
+    const bot = this.tl.opts.fsBottom ?? (58 + safeBottom() + 8);
+    const H = this.tl.sc.clientHeight; return { top, len: Math.max(40, H - top - bot - 44) };
+  }
+  update(full) {
+    const sc = this.tl.sc, max = sc.scrollHeight - sc.clientHeight;
+    if (max < sc.clientHeight * 1.5) { this.el.style.display = 'none'; return; }
+    this.el.style.display = '';
+    const g = this.geom();
+    this.el.style.top = '0'; this.el.style.height = '100%';
+    const f = Math.max(0, Math.min(1, sc.scrollTop / max));
+    this.thumb.style.top = (g.top + f * g.len) + 'px';
+    if (!this.dragging) { this.el.classList.add('show'); clearTimeout(this.hideT); this.hideT = setTimeout(() => this.el.classList.remove('show'), 1500); }
+    if (full) this.buildYears(g, max);
+  }
+  buildYears(g, max) {
+    for (const y of this.years) y.remove(); this.years = [];
+    let last = null, lastPos = -99;
+    const off = this.tl.inner.offsetTop;
+    for (const d of this.tl.days) {
+      const y = dayDate(d.dayid).getUTCFullYear(); if (y === last) continue; last = y;
+      const pos = g.top + Math.min(1, (off + d.y) / max) * g.len + 22;
+      if (pos - lastPos < 20) continue; lastPos = pos;
+      const el = h('div', { class: 'fs-year', style: `top:${pos}px` }, String(y)); this.years.push(el); this.el.append(el);
+    }
+  }
+  start(e) {
+    e.preventDefault(); e.stopPropagation();
+    this.dragging = true; this.el.classList.add('drag');
+    const sc = this.tl.sc, g = this.geom(), max = sc.scrollHeight - sc.clientHeight;
+    const t0 = parseFloat(this.thumb.style.top) - g.top, y0 = e.clientY;
+    this.thumb.setPointerCapture(e.pointerId);
+    const move = ev => {
+      const f = Math.max(0, Math.min(1, (t0 + ev.clientY - y0) / g.len));
+      sc.scrollTop = f * max;
+      const d = this.tl.dayAt(sc.scrollTop - this.tl.inner.offsetTop + 120);
+      if (d) this.bubble.textContent = F.monthS.format(dayDate(d.dayid));
+      this.bubble.style.top = (g.top + f * g.len + 22) + 'px';
+    };
+    const up = () => { this.dragging = false; this.el.classList.remove('drag'); this.thumb.removeEventListener('pointermove', move); this.thumb.removeEventListener('pointerup', up); this.thumb.removeEventListener('pointercancel', up); this.update(); };
+    this.thumb.addEventListener('pointermove', move); this.thumb.addEventListener('pointerup', up); this.thumb.addEventListener('pointercancel', up);
+    move(e);
+  }
+}
+function cssPx(v) { const t = h('div', { style: `position:fixed;visibility:hidden;height:${v}` }); document.body.append(t); const r = t.getBoundingClientRect().height; t.remove(); return r; }
+let _sat = null, _sab = null;
+const safeTop = () => (_sat ??= cssPx('var(--sat)'));
+const safeBottom = () => (_sab ??= cssPx('var(--sab)'));
+addEventListener('resize', () => { _sat = _sab = null; });
+
+// ================================================================ Viewer (swipe, pinch-zoom, swipe-down to close, info, video, live photos)
+class Viewer {
+  constructor() {
+    this.el = h('div', { class: 'viewer hidden' });
+    this.bg = h('div', { class: 'v-bg' });
+    this.slides = [0, 1, 2].map(() => h('div', { class: 'v-slide' }));
+    this.when = h('div', { class: 'when' });
+    this.live = h('div', { class: 'live-badge' }, h('i'), 'LIVE');
+    this.top = h('div', { class: 'v-top' }, h('button', { class: 'iconbtn', onclick: () => this.close() }, icon('back')), this.when, this.live,
+      h('button', { class: 'iconbtn', onclick: () => this.more() }, icon('more')));
+    this.favBtn = h('button', { onclick: () => this.toggleFav() }, icon('star'), 'Favorit');
+    this.bot = h('div', { class: 'v-bot' },
+      h('button', { onclick: () => sharePhotos([this.p]) }, icon('share'), 'Teilen'),
+      this.favBtn,
+      h('button', { onclick: () => this.showInfo() }, icon('info'), 'Info'),
+      h('button', { onclick: () => this.del() }, icon('trash'), 'Löschen'));
+    this.vc = h('div', { class: 'v-vc' });
+    this.vcTime = h('span', null, '0:00'); this.vcSeek = h('input', { type: 'range', min: 0, max: 1000, value: 0 }); this.vcDur = h('span', null, '0:00');
+    this.vcMute = h('button', { class: 'iconbtn', onclick: () => { const v = this.video(); if (v) { v.muted = !v.muted; this.vcMute.replaceChildren(icon(v.muted ? 'mute' : 'vol')); } } }, icon('vol'));
+    this.vc.append(this.vcTime, this.vcSeek, this.vcDur, this.vcMute);
+    this.vcSeek.addEventListener('input', () => { const v = this.video(); if (v && v.duration) v.currentTime = this.vcSeek.value / 1000 * v.duration; });
+    this.vcSeek.addEventListener('pointerdown', e => e.stopPropagation());
+    this.playBtn = h('button', { class: 'v-play', onclick: e => { e.stopPropagation(); this.togglePlay(); } }, icon('play', 'fill'));
+    this.playBtn.addEventListener('pointerdown', e => e.stopPropagation());
+    this.spin = icon('refresh', 'v-spin spin');
+    this.infoEl = h('div', { class: 'v-info' });
+    this.el.append(this.bg, ...this.slides, this.top, this.vc, this.playBtn, this.spin, this.bot, this.infoEl);
+    for (const b of [this.top, this.bot, this.vc, this.infoEl]) b.addEventListener('pointerdown', e => e.stopPropagation());
+    document.body.append(this.el);
+    this.bindGestures();
+    addEventListener('resize', () => { if (this.open) this.relayout(); });
+    addEventListener('popstate', () => { if (this.open) this.close(true); });
+  }
+  video() { return this.slides[1]._video; }
+  async show(src, p) {
+    this.src = src; this.open = true; this.idx = src.indexOf(p); this.p = p;
+    this.el.classList.remove('hidden', 'nochrome'); this.infoEl.classList.remove('show');
+    history.pushState({ viewer: 1 }, '');
+    this.vw = innerWidth; this.vh = innerHeight;
+    this.slides.forEach((s, k) => this.place(s, k - 1, 0));
+    await this.fill(this.slides[1], p, true);
+    // opening animation from the grid cell
+    const r = src.rectOf(p), m = this.slides[1]._m;
+    if (r && m) {
+      const from = this.cellTransform(m._fit, r);
+      m.style.clipPath = from.clip; m.style.transform = from.tf;
+      this.bg.style.opacity = 0;
+      m.getBoundingClientRect();
+      m.style.transition = 'transform .28s cubic-bezier(.2,.8,.2,1), clip-path .28s cubic-bezier(.2,.8,.2,1)';
+      this.bg.style.transition = 'opacity .28s';
+      m.style.clipPath = 'inset(0 0 0 0)'; m.style.transform = this.tf(m); this.bg.style.opacity = 1;
+      setTimeout(() => { m.style.transition = ''; m.style.clipPath = ''; this.bg.style.transition = ''; }, 300);
+    }
+    this.loadNeighbors();
+    this.updateChrome();
+  }
+  cellTransform(fit, r) {
+    // fit: on-screen rect of the image; r: rect of the square grid cell. Crop to the cell's aspect, scale into it.
+    const ca = r.width / r.height, ia = fit.w / fit.h;
+    let vw = fit.w, vh = fit.h;
+    if (ia > ca) vw = fit.h * ca; else vh = fit.w / ca;
+    const ix = (fit.w - vw) / 2, iy = (fit.h - vh) / 2, s = r.width / vw;
+    return { clip: `inset(${iy}px ${ix}px ${iy}px ${ix}px)`, tf: `translate(${r.left - ix * s}px, ${r.top - iy * s}px) scale(${s})` };
+  }
+  tf(m) { const z = m._z; return `translate(${m._fit.x + z.tx}px, ${m._fit.y + z.ty}px) scale(${z.s})`; }
+  place(s, pos, dx) { s._pos = pos; s.style.transform = `translateX(${pos * (this.vw + 16) + dx}px)`; }
+  fitOf(p) {
+    let w = p.w || 1000, hh = p.h || 750;
+    const s = Math.min(this.vw / w, this.vh / hh);
+    w *= s; hh *= s;
+    return { x: (this.vw - w) / 2, y: (this.vh - hh) / 2, w, h: hh };
+  }
+  async fill(slide, p, current) {
+    slide.textContent = ''; slide._p = p; slide._video = null; slide._m = null;
+    if (!p) return;
+    const fit = this.fitOf(p);
+    const m = h('div', { class: 'v-media', style: `width:${fit.w}px;height:${fit.h}px` });
+    m._fit = fit; m._z = { s: 1, tx: 0, ty: 0 };
+    m.style.transform = this.tf(m);
+    const lo = h('img', { src: preview(p, 256), alt: '', style: 'object-fit:cover' });
+    m.append(lo);
+    if (p.isvideo) {
+      const big = h('img', { class: 'hi', alt: '', src: preview(p, -1, false) }); big.onload = () => big.classList.add('ld'); m.append(big);
+    } else {
+      const hi = h('img', { class: 'hi', alt: '', decoding: 'async' });
+      hi.onload = () => { hi.classList.add('ld'); if (!p.w && hi.naturalWidth) { p.w = hi.naturalWidth; p.h = hi.naturalHeight; this.refit(slide); } };
+      hi.src = preview(p, 1024, false); // pre-generated, quick; full size is loaded when zooming in
+      m.append(hi); m._hi = hi;
+    }
+    slide.append(m); slide._m = m;
+    if (current && p.isvideo) this.attachVideo(slide);
+  }
+  refit(slide) { const m = slide._m; if (!m) return; const f = this.fitOf(slide._p); m._fit = f; m.style.width = f.w + 'px'; m.style.height = f.h + 'px'; m._z = { s: 1, tx: 0, ty: 0 }; m.style.transform = this.tf(m); }
+  relayout() { this.vw = innerWidth; this.vh = innerHeight; this.slides.forEach(s => { this.place(s, s._pos, 0); this.refit(s); }); }
+  attachVideo(slide) {
+    const p = slide._p, m = slide._m;
+    const v = h('video', { playsinline: true, 'webkit-playsinline': true, preload: 'auto' });
+    v.src = streamUrl(p);
+    m.append(v); slide._video = v;
+    const upd = () => {
+      if (slide !== this.slides[1]) return;
+      this.vcTime.textContent = dur(v.currentTime); this.vcDur.textContent = dur(v.duration || p.video_duration);
+      if (v.duration) this.vcSeek.value = Math.round(v.currentTime / v.duration * 1000);
+    };
+    v.addEventListener('timeupdate', upd); v.addEventListener('loadedmetadata', upd);
+    v.addEventListener('play', () => this.playBtn.classList.remove('show'));
+    v.addEventListener('pause', () => this.playBtn.classList.add('show'));
+    v.addEventListener('waiting', () => this.spin.classList.add('show'));
+    v.addEventListener('playing', () => this.spin.classList.remove('show'));
+    v.addEventListener('ended', () => { this.playBtn.classList.add('show'); this.el.classList.remove('nochrome'); });
+    v.play().catch(() => { v.muted = true; this.vcMute.replaceChildren(icon('mute')); v.play().catch(() => this.playBtn.classList.add('show')); });
+  }
+  togglePlay() { const v = this.video(); if (!v) return; if (v.paused) v.play(); else v.pause(); }
+  updateChrome() {
+    const p = this.p; if (!p) return;
+    const d = new Date((p.epoch || p.datetaken || p.dayid * 86400) * 1000);
+    this.when.replaceChildren(h('b', null, F.full.format(d)), h('small', null, F.wday.format(d) + ', ' + F.time.format(d)));
+    this.favBtn.classList.toggle('on', !!p.isfavorite);
+    this.favBtn.firstChild.classList.toggle('fill', !!p.isfavorite);
+    this.live.classList.toggle('show', !!p.liveid);
+    this.vc.classList.toggle('show', !!p.isvideo);
+    this.playBtn.classList.remove('show'); this.spin.classList.remove('show');
+    if (this.infoEl.classList.contains('show')) this.showInfo();
+  }
+  async loadNeighbors() {
+    const i = this.idx;
+    const [a, b] = await Promise.all([this.src.photoAt(i - 1), this.src.photoAt(i + 1)]);
+    if (this.idx !== i) return;
+    if (this.slides[0]._p !== a) this.fill(this.slides[0], a);
+    if (this.slides[2]._p !== b) this.fill(this.slides[2], b);
+  }
+  async go(dir) {
+    const target = await this.src.photoAt(this.idx + dir);
+    if (!target) { this.snap(); return; }
+    this.stopVideo(this.slides[1]);
+    this.idx += dir; this.p = target;
+    const s = this.slides;
+    if (dir > 0) this.slides = [s[1], s[2], s[0]]; else this.slides = [s[2], s[0], s[1]];
+    const anim = 'transform .26s cubic-bezier(.2,.8,.2,1)';
+    this.slides.forEach((sl, k) => { sl.style.transition = (sl === (dir > 0 ? s[0] : s[2])) ? 'none' : anim; this.place(sl, k - 1, 0); });
+    setTimeout(() => this.slides.forEach(sl => { sl.style.transition = ''; }), 280);
+    const cur = this.slides[1];
+    if (cur._p !== target) await this.fill(cur, target, true); else if (target.isvideo) this.attachVideo(cur);
+    this.updateChrome();
+    this.fill(dir > 0 ? this.slides[2] : this.slides[0], null);
+    this.loadNeighbors();
+  }
+  snap() { this.slides.forEach((sl, k) => { sl.style.transition = 'transform .22s ease-out'; this.place(sl, k - 1, 0); }); setTimeout(() => this.slides.forEach(sl => { sl.style.transition = ''; }), 240); }
+  stopVideo(slide) { const v = slide._video; if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); slide._video = null; } }
+  close(fromPop) {
+    if (!this.open) return;
+    this.open = false;
+    if (!fromPop) history.back();
+    this.infoEl.classList.remove('show');
+    const cur = this.slides[1], m = cur._m, p = this.p;
+    this.stopVideo(cur);
+    this.src.reveal?.(p);
+    const r = p && this.src.rectOf(p);
+    const done = () => { this.el.classList.add('hidden'); this.bg.style.cssText = ''; this.slides.forEach(s => { s.textContent = ''; s._p = null; s.style.cssText = ''; }); };
+    if (m && r) {
+      const to = this.cellTransform(m._fit, r);
+      m.style.transition = 'transform .26s cubic-bezier(.2,.8,.2,1), clip-path .26s cubic-bezier(.2,.8,.2,1)';
+      if (!m.style.clipPath) m.style.clipPath = 'inset(0 0 0 0)';
+      m.getBoundingClientRect();
+      m.style.clipPath = to.clip; m.style.transform = to.tf;
+      this.bg.style.transition = 'opacity .26s'; this.bg.style.opacity = 0;
+      this.top.style.opacity = this.bot.style.opacity = 0;
+      setTimeout(() => { done(); this.top.style.opacity = this.bot.style.opacity = ''; }, 270);
+    } else {
+      this.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }).onfinish = done;
+    }
+  }
+  // ---- gestures
+  bindGestures() {
+    const ptrs = new Map();
+    let g = null, lastTap = 0, tapT = null, lpT = null;
+    const cur = () => this.slides[1]._m;
+    const clampZ = (m) => {
+      const z = m._z, f = m._fit, W = f.w * z.s, Hh = f.h * z.s;
+      const x0 = f.x + z.tx, y0 = f.y + z.ty;
+      if (W <= this.vw) z.tx = (this.vw - W) / 2 - f.x; else z.tx = Math.min(-f.x, Math.max(this.vw - W - f.x, z.tx)) + 0 * x0;
+      if (Hh <= this.vh) z.ty = (this.vh - Hh) / 2 - f.y; else z.ty = Math.min(-f.y, Math.max(this.vh - Hh - f.y, z.ty)) + 0 * y0;
+    };
+    const zoomTo = (m, s, fx, fy, animate) => {
+      const z = m._z, f = m._fit;
+      const px = (fx - f.x - z.tx) / z.s, py = (fy - f.y - z.ty) / z.s;
+      z.s = s; z.tx = fx - f.x - px * s; z.ty = fy - f.y - py * s;
+      if (s <= 1.001) { z.s = 1; z.tx = 0; z.ty = 0; }
+      clampZ(m);
+      m.style.transition = animate ? 'transform .25s cubic-bezier(.2,.8,.2,1)' : '';
+      m.style.transform = this.tf(m);
+      if (animate) setTimeout(() => { m.style.transition = ''; }, 260);
+      if (z.s > 1.3 && m._hi && !m._full) { m._full = true; const full = new Image(); full.onload = () => { if (m._hi) m._hi.src = full.src; }; full.src = preview(this.p, -1, false); }
+    };
+    const el = this.el;
+    el.addEventListener('pointerdown', e => {
+      if (!this.open) return;
+      el.setPointerCapture?.(e.pointerId);
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const m = cur();
+      if (ptrs.size === 1) {
+        g = { mode: null, x0: e.clientX, y0: e.clientY, t0: performance.now(), lx: e.clientX, ly: e.clientY, vx: 0, vy: 0, lt: performance.now() };
+        if (m) g.z0 = { ...m._z };
+        if (this.p?.liveid && m) lpT = setTimeout(() => { if (g && !g.mode) { g.mode = 'live'; this.playLive(true); } }, 380);
+      } else if (ptrs.size === 2 && m && !this.p?.isvideo) {
+        clearTimeout(lpT);
+        const [a, b] = [...ptrs.values()];
+        g = { mode: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), s0: m._z.s, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, z0: { ...m._z } };
+        this.slides.forEach((sl, k) => this.place(sl, k - 1, 0));
+      }
+    });
+    el.addEventListener('pointermove', e => {
+      if (!g || !ptrs.has(e.pointerId)) return;
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const m = cur(); const now = performance.now();
+      if (g.mode === 'pinch' && ptrs.size >= 2 && m) {
+        const [a, b] = [...ptrs.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+        const s = Math.max(.7, Math.min(8, g.s0 * d / g.d0));
+        // keep the point under the fingers fixed, follow finger movement
+        const z = m._z, f = m._fit, z0 = g.z0;
+        const px = (g.cx - f.x - z0.tx) / z0.s, py = (g.cy - f.y - z0.ty) / z0.s;
+        z.s = s; z.tx = cx - f.x - px * s; z.ty = cy - f.y - py * s;
+        m.style.transform = this.tf(m);
+        if (s > 1.3 && m._hi && !m._full) { m._full = true; const full = new Image(); full.onload = () => { if (m._hi) m._hi.src = full.src; }; full.src = preview(this.p, -1, false); }
+        return;
+      }
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+      const dt = Math.max(1, now - g.lt); g.vx = (e.clientX - g.lx) / dt; g.vy = (e.clientY - g.ly) / dt; g.lx = e.clientX; g.ly = e.clientY; g.lt = now;
+      if (g.mode === 'live') return;
+      if (!g.mode) {
+        if (Math.hypot(dx, dy) < 8) return;
+        clearTimeout(lpT);
+        if (m && m._z.s > 1.01) g.mode = 'pan';
+        else if (Math.abs(dx) > Math.abs(dy)) g.mode = 'swipe';
+        else if (dy > 0) g.mode = this.infoEl.classList.contains('show') ? 'infoclose' : 'dismiss';
+        else g.mode = 'info';
+      }
+      if (g.mode === 'pan' && m) { m._z.tx = g.z0.tx + dx; m._z.ty = g.z0.ty + dy; const z = m._z, f = m._fit; // soft clamp
+        const W = f.w * z.s, Hh = f.h * z.s; if (W > this.vw) z.tx = Math.min(-f.x + 60, Math.max(this.vw - W - f.x - 60, z.tx)); else z.tx = (this.vw - W) / 2 - f.x;
+        if (Hh > this.vh) z.ty = Math.min(-f.y + 60, Math.max(this.vh - Hh - f.y - 60, z.ty)); else z.ty = (this.vh - Hh) / 2 - f.y;
+        m.style.transform = this.tf(m); }
+      else if (g.mode === 'swipe') { const edge = (dx > 0 && !this.slides[0]._p) || (dx < 0 && !this.slides[2]._p); this.slides.forEach((sl, k) => this.place(sl, k - 1, edge ? dx / 3 : dx)); }
+      else if (g.mode === 'dismiss' && m) {
+        const s = Math.max(.5, 1 - dy / (this.vh * 1.4));
+        m.style.transform = `translate(${m._fit.x + dx + m._fit.w * (1 - s) / 2}px, ${m._fit.y + dy + m._fit.h * (1 - s) / 2}px) scale(${s})`;
+        this.bg.style.opacity = Math.max(0, 1 - dy / 350);
+        this.el.classList.add('nochrome');
+      } else if (g.mode === 'info' && m) {
+        const up = Math.min(0, dy);
+        m.style.transform = `translate(${m._fit.x}px, ${m._fit.y + up * .5}px) scale(1)`;
+      }
+    });
+    const end = e => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId);
+      const m = cur();
+      if (!g) return;
+      if (g.mode === 'pinch') {
+        if (ptrs.size === 0) { if (m) zoomTo(m, Math.max(1, m._z.s), this.vw / 2, this.vh / 2, true); g = null; }
+        else { const [a] = [...ptrs.values()]; g = { mode: 'pan', x0: a.x, y0: a.y, z0: m ? { ...m._z } : null, lx: a.x, ly: a.y, lt: performance.now(), t0: performance.now() }; }
+        return;
+      }
+      if (ptrs.size) return;
+      clearTimeout(lpT);
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0, t = performance.now() - g.t0;
+      const mode = g.mode; g = null;
+      if (mode === 'live') { this.playLive(false); return; }
+      if (!mode) { // tap
+        if (t > 350) return;
+        const now = performance.now();
+        if (now - lastTap < 300 && !this.p?.isvideo) {
+          clearTimeout(tapT); lastTap = 0;
+          if (m) zoomTo(m, m._z.s > 1.01 ? 1 : 2.5, e.clientX, e.clientY, true);
+        } else {
+          lastTap = now;
+          tapT = setTimeout(() => {
+            if (this.infoEl.classList.contains('show')) { this.infoEl.classList.remove('show'); return; }
+            this.el.classList.toggle('nochrome');
+            if (this.p?.isvideo && !this.el.classList.contains('nochrome')) { const v = this.video(); if (v && v.paused) this.playBtn.classList.add('show'); }
+          }, this.p?.isvideo ? 0 : 280);
+        }
+        return;
+      }
+      if (mode === 'pan' && m) { clampZ(m); m.style.transition = 'transform .2s ease-out'; m.style.transform = this.tf(m); setTimeout(() => { m.style.transition = ''; }, 220); return; }
+      if (mode === 'swipe') {
+        const v = this.lastVx || 0; void v;
+        if (dx < -this.vw * .22 || (dx < -30 && t < 250)) this.go(1);
+        else if (dx > this.vw * .22 || (dx > 30 && t < 250)) this.go(-1);
+        else this.snap();
+        return;
+      }
+      if (mode === 'dismiss') {
+        if (dy > 110 || (dy > 40 && t < 250)) { this.close(); return; }
+        if (m) { m.style.transition = 'transform .22s ease-out'; m.style.transform = this.tf(m); setTimeout(() => { m.style.transition = ''; }, 230); }
+        this.bg.style.transition = 'opacity .22s'; this.bg.style.opacity = 1; setTimeout(() => { this.bg.style.transition = ''; }, 230);
+        this.el.classList.remove('nochrome');
+        return;
+      }
+      if (mode === 'info') { if (m) { m.style.transition = 'transform .22s ease-out'; m.style.transform = this.tf(m); setTimeout(() => { m.style.transition = ''; }, 230); } if (dy < -60) this.showInfo(); return; }
+      if (mode === 'infoclose') { if (dy > 40) this.infoEl.classList.remove('show'); }
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    // keyboard (desktop)
+    addEventListener('keydown', e => { if (!this.open) return; if (e.key === 'ArrowRight') this.go(1); else if (e.key === 'ArrowLeft') this.go(-1); else if (e.key === 'Escape') this.close(); });
+  }
+  playLive(on) {
+    const p = this.p, m = this.slides[1]._m; if (!m) return;
+    let v = m._live;
+    if (on) {
+      if (!v) { v = h('video', { class: 'live', playsinline: true, 'webkit-playsinline': true, muted: true, src: `${API}/video/livephoto/${p.fileid}?etag=${p.etag}&liveid=${encodeURIComponent(p.liveid)}` }); v.muted = true; m.append(v); m._live = v; }
+      v.currentTime = 0; v.play().then(() => v.classList.add('on')).catch(() => {});
+      v.onended = () => v.classList.remove('on');
+    } else if (v) { v.classList.remove('on'); setTimeout(() => v.pause(), 150); }
+  }
+  async toggleFav() {
+    const p = this.p, on = !p.isfavorite;
+    try { await setFavorite([p], on); this.updateChrome(); toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt', 1500); } catch (e) { toast('Fehler: ' + e.message); }
+  }
+  async del() {
+    const p = this.p;
+    if (!await confirmSheet('In den Papierkorb verschieben?', 'Du kannst das Foto in Nextcloud aus dem Papierkorb wiederherstellen.', 'Löschen')) return;
+    try {
+      const next = (await this.src.photoAt(this.idx + 1)) ? 1 : (await this.src.photoAt(this.idx - 1)) ? -1 : 0;
+      await deletePhotos([p]);
+      toast('In den Papierkorb verschoben', 1800);
+      if (!next || !this.src.total) { this.close(); return; }
+      if (next === 1) this.idx -= 1; // list shrank: next photo now has our old index
+      this.slides[1]._p = null; this.stopVideo(this.slides[1]);
+      const target = await this.src.photoAt(this.idx + next);
+      this.idx += next; this.p = target;
+      await this.fill(this.slides[1], target, true); this.updateChrome(); this.loadNeighbors();
+    } catch (e) { toast('Löschen fehlgeschlagen'); }
+  }
+  more() {
+    const p = this.p;
+    sheet({ actions: [
+      { label: 'Zu Album hinzufügen', icon: 'album', onClick: () => addToAlbum([p]) },
+      { label: 'Original herunterladen', icon: 'download', onClick: () => { const a = h('a', { href: `${streamUrl(p)}?attachment=1`, download: '' }); a.click(); } },
+      { label: 'In Nextcloud Dateien zeigen', icon: 'ext', onClick: async () => { const i = await info(p); location.href = `${WEB}/index.php/apps/files/?dir=${encodeURIComponent(i.filename.replace(/\/[^/]*$/, '') || '/')}&scrollto=${encodeURIComponent(i.basename)}`; } },
+    ] });
+  }
+  async showInfo() {
+    const p = this.p, box = this.infoEl;
+    box.classList.add('show');
+    box.replaceChildren(h('div', { class: 'grab' }), h('h3', null, 'Details'), h('div', { class: 'irow' }, icon('clock'), h('div', null, 'Wird geladen …')));
+    let i; try { i = await info(p); } catch (e) { box.lastChild.lastChild.textContent = 'Konnte nicht geladen werden'; return; }
+    if (this.p !== p) return;
+    const ex = i.exif || {};
+    const d = new Date((i.datetaken || p.epoch) * 1000);
+    const rows = [h('div', { class: 'grab' }), h('h3', null, 'Details')];
+    rows.push(h('div', { class: 'irow' }, icon('cal'), h('div', null, h('b', null, F.long.format(d)), h('small', null, F.time.format(d) + ' Uhr'))));
+    const cam = [ex.Make, ex.Model].filter(Boolean).join(' ').replace(/^(\w+) \1/i, '$1');
+    if (cam) {
+      const bits = [ex.FNumber && 'ƒ/' + (+ex.FNumber).toFixed(1), ex.ExposureTime && (ex.ExposureTime < 1 ? '1/' + Math.round(1 / ex.ExposureTime) : ex.ExposureTime) + ' s', ex.FocalLength && Math.round(ex.FocalLength) + ' mm', ex.ISO && 'ISO ' + ex.ISO].filter(Boolean);
+      rows.push(h('div', { class: 'irow' }, icon('camera'), h('div', null, h('b', null, cam), h('small', null, [ex.LensModel, bits.join(' · ')].filter(Boolean).join(' — ')))));
+    }
+    const mp = (i.w && i.h) ? (i.w * i.h / 1e6).toFixed(1) + ' MP · ' + i.w + ' × ' + i.h : '';
+    rows.push(h('div', { class: 'irow' }, icon(p.isvideo ? 'video' : 'file'), h('div', null, h('b', null, i.basename || ''), h('small', null, [mp, i.size && size(i.size), p.isvideo && p.video_duration && dur(p.video_duration)].filter(Boolean).join(' · ')))));
+    const lat = +ex.GPSLatitude, lon = +ex.GPSLongitude;
+    if (i.address || (lat && lon)) {
+      const loc = h('div', null, h('b', null, i.address || 'Ort'), h('small', null, lat && lon ? lat.toFixed(5) + ', ' + lon.toFixed(5) : ''));
+      rows.push(h('div', { class: 'irow' }, icon('pin'), loc));
+      if (lat && lon && isFinite(lat) && isFinite(lon)) rows.push(this.miniMap(lat, lon));
+    }
+    if (i.tags && Object.keys(i.tags).length) rows.push(h('div', { class: 'irow' }, icon('tag'), h('div', null, h('b', null, Object.values(i.tags).join(', ')))));
+    if (i.filename) rows.push(h('div', { class: 'irow' }, icon('photos'), h('div', null, h('small', null, i.filename))));
+    box.replaceChildren(...rows);
+  }
+  miniMap(lat, lon) {
+    const z = 13, n = 2 ** z;
+    const xt = (lon + 180) / 360 * n, yt = (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+    const box = h('a', { class: 'map', href: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`, target: '_blank', rel: 'noopener' });
+    const W = this.vw - 36, Hh = 160;
+    const fx = Math.floor(xt), fy = Math.floor(yt);
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const left = W / 2 + (fx + dx - xt) * 256, top = Hh / 2 + (fy + dy - yt) * 256;
+      if (left > W || left < -256 || top > Hh || top < -256) continue;
+      box.append(h('img', { src: `https://tile.openstreetmap.org/${z}/${fx + dx}/${fy + dy}.png`, style: `left:${left}px;top:${top}px`, alt: '' }));
+    }
+    box.append(h('div', { class: 'pin' }), h('small', null, '© OpenStreetMap'));
+    return box;
+  }
+}
+
+// ---------------------------------------------------------------- story player for "Rückblicke"
+function story(photos, title, sub) {
+  const list = photos.filter(p => !p.isvideo).slice(0, 40);
+  if (!list.length) return;
+  let i = 0, t0 = 0, paused = false, raf = null, el;
+  const D = 5000;
+  const bars = h('div', { class: 's-bars' }, list.map(() => h('div', null, h('i'))));
+  const img = h('img', { class: 's-img', alt: '' });
+  const ttl = h('div', { class: 's-title' }, h('b', null, title), h('small', null, sub));
+  el = h('div', { class: 'story' }, img, h('div', { class: 's-shade' }), bars, ttl, h('button', { class: 'iconbtn s-x', onclick: () => close() }, icon('x')));
+  document.body.append(el);
+  el.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+  const pre = new Map();
+  const load = k => { if (k < 0 || k >= list.length || pre.has(k)) return; const im = new Image(); im.src = preview(list[k], 1024, false); pre.set(k, im); };
+  const show = k => {
+    i = k; load(k); load(k + 1);
+    img.classList.remove('kb'); img.src = pre.get(k).src; void img.offsetWidth; img.classList.add('kb');
+    [...bars.children].forEach((b, j) => { b.firstChild.style.width = j < k ? '100%' : '0'; });
+    t0 = performance.now();
+  };
+  const tick = now => {
+    if (!paused) { const f = (now - t0) / D; bars.children[i].firstChild.style.width = Math.min(100, f * 100) + '%'; if (f >= 1) { if (i + 1 < list.length) show(i + 1); else return close(); } }
+    raf = requestAnimationFrame(tick);
+  };
+  const close = () => { cancelAnimationFrame(raf); el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }).onfinish = () => el.remove(); };
+  let sx, sy, st, pauseAt;
+  el.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; st = performance.now(); paused = true; pauseAt = performance.now(); });
+  el.addEventListener('pointerup', e => {
+    paused = false; t0 += performance.now() - pauseAt;
+    const dx = e.clientX - sx, dy = e.clientY - sy, dt = performance.now() - st;
+    if (dy > 80) return close();
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 300 && !e.target.closest('button')) { if (e.clientX < innerWidth / 3) show(Math.max(0, i - 1)); else if (i + 1 < list.length) show(i + 1); else close(); }
+  });
+  show(0); raf = requestAnimationFrame(tick);
+}
+
+// ================================================================ App shell
+const App = {
+  tabs: {}, stack: [],
+  init() {
+    const app = $('#app');
+    this.viewer = new Viewer();
+    // --- photos tab
+    const vPhotos = h('div', { class: 'view' });
+    const sc = h('div', { class: 'scroller' });
+    vPhotos.append(sc);
+    const upBtn = h('button', { class: 'iconbtn', onclick: pickUpload, 'aria-label': 'Hochladen' }, icon('upload'));
+    const avatar = h('button', { class: 'avatar', onclick: () => this.account() }, (UNAME || '?').trim()[0].toUpperCase());
+    this.titleEl = h('h1', null, 'Fotos');
+    this.topbar = h('div', { class: 'topbar' }, this.titleEl, upBtn, avatar);
+    this.selTop = null;
+    this.tabbar = h('div', { class: 'tabbar' });
+    this.selbar = h('div', { class: 'selbar' },
+      h('button', { onclick: () => sharePhotos(this.active().selected()) }, icon('share'), 'Teilen'),
+      h('button', { onclick: () => addToAlbum(this.active().selected()) }, icon('album'), 'Album'),
+      h('button', { onclick: async () => { const ps = this.active().selected(); const on = ps.some(p => !p.isfavorite); await setFavorite(ps, on); toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'); this.active().setSelecting(false); } }, icon('star'), 'Favorit'),
+      h('button', { class: 'danger', onclick: async () => { const ps = this.active().selected(); if (!await confirmSheet(`${plural(ps.length, 'Element', 'Elemente')} löschen?`, 'Sie werden in den Nextcloud-Papierkorb verschoben.', 'Löschen')) return; try { await deletePhotos(ps); toast('In den Papierkorb verschoben'); } catch (e) { toast('Löschen fehlgeschlagen'); } this.active().setSelecting(false); } }, icon('trash'), 'Löschen'));
+    app.append(vPhotos, this.topbar, this.tabbar, this.selbar, h('div', { class: 'scrim' }));
+    sc.append(h('div', { class: 'pad-top' }));
+    this.main = new Timeline(sc, '', { memories: true, onScroll: st => this.onScroll(st), onSelect: (n, on) => this.onSelect(n, on) });
+    sc.append(h('div', { class: 'pad-bot' }));
+    this.pullToRefresh(sc, () => this.main.reload());
+    this.tabs.photos = { view: vPhotos, title: 'Fotos', tl: this.main };
+    // --- collections + search tabs (built lazily)
+    this.tabs.collections = { view: h('div', { class: 'view hidden' }), title: 'Sammlungen' };
+    this.tabs.search = { view: h('div', { class: 'view hidden' }), title: 'Suche' };
+    app.insertBefore(this.tabs.collections.view, this.topbar); app.insertBefore(this.tabs.search.view, this.topbar);
+    for (const [k, lbl, ic] of [['photos', 'Fotos', 'photos'], ['collections', 'Sammlungen', 'collections'], ['search', 'Suche', 'search']]) {
+      const b = h('button', { class: 'tab', onclick: () => this.tab(k) }, h('div', { class: 'pill' }, icon(ic)), lbl);
+      this.tabs[k].btn = b; this.tabbar.append(b);
+    }
+    this.tab('photos');
+    this.main.load().catch(e => toast('Fotos konnten nicht geladen werden: ' + e.message, 5000));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      this.checkUpdate();
+      if (Date.now() - (this.lastLoad || 0) > 120000) { this.lastLoad = Date.now(); this.main.reload().catch(() => {}); }
+    });
+    this.lastLoad = Date.now();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    this.reportLayout();
+  },
+  // iOS keeps home-screen apps alive for days: reload when a new version was deployed
+  async checkUpdate() {
+    try {
+      const r = await fetch(WEB + '/index.php/apps/fotopwa/version', { cache: 'no-store', credentials: 'same-origin' });
+      const { v } = await r.json();
+      if (v && v !== H.dataset.v && !this.viewer.open) location.reload();
+    } catch (e) {}
+  },
+  active() { return this.stack.length ? this.stack[this.stack.length - 1].tl : this.tabs[this.cur].tl; },
+  tab(k) {
+    if (this.stack.length) this.popAll();
+    if (this.cur === k && k === 'photos') { this.main.sc.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    this.cur = k;
+    for (const [n, t] of Object.entries(this.tabs)) { t.view.classList.toggle('hidden', n !== k); t.btn?.classList.toggle('on', n === k); }
+    this.titleEl.textContent = this.tabs[k].title;
+    this.topbar.classList.remove('hide');
+    if (k === 'collections') (this.collections ??= new Collections(this.tabs.collections.view)).render();
+    if (k === 'search') (this.search ??= new Search(this.tabs.search.view)).show();
+  },
+  onScroll(st) {
+    const d = st - (this.lastSt || 0); this.lastSt = st;
+    if (st < 60) this.topbar.classList.remove('hide');
+    else if (d > 6) this.topbar.classList.add('hide');
+    else if (d < -6) this.topbar.classList.remove('hide');
+  },
+  onSelect(n, on) {
+    this.selbar.classList.toggle('show', on);
+    this.tabbar.classList.toggle('hide', on || this.stack.length > 0);
+    const top = this.stack.length ? this.stack[this.stack.length - 1].topbar : this.topbar;
+    if (on) {
+      if (!top._sel) { top._sel = h('div', { class: 'topbar', style: 'z-index:24;background:var(--surface)' }, h('button', { class: 'iconbtn', onclick: () => this.active().setSelecting(false) }, icon('x')), h('h1', { style: 'margin-left:6px' })); top.parentElement.append(top._sel); }
+      top._sel.lastChild.textContent = n ? `${n} ausgewählt` : 'Auswählen';
+    } else if (top._sel) { top._sel.remove(); top._sel = null; }
+  },
+  openViewer(tl, p) { this.viewer.show(tl, p); },
+  story(photos, title, sub) { story(photos, title, sub); },
+  photosChanged(ps) { this.main.photosChanged(ps); for (const s of this.stack) s.tl.photosChanged(ps); },
+  photosRemoved(ps) { this.main.removePhotos(ps); for (const s of this.stack) s.tl.removePhotos(ps); },
+  progress(on) {
+    if (!on) { this._prog?.remove(); this._prog = null; return; }
+    this._prog = h('div', { class: 'progress' }, h('i')); $('#app').append(this._prog);
+    return f => { if (this._prog) this._prog.firstChild.style.width = Math.round(f * 100) + '%'; };
+  },
+  /** push a full-screen timeline (album, person, place, favorites, …) */
+  openCluster(title, query, sub) {
+    const view = h('div', { class: 'view push enter' });
+    const sc = h('div', { class: 'scroller' });
+    const subEl = h('div', { class: 'sub' }, sub || '');
+    const topbar = h('div', { class: 'topbar', style: 'padding-left:calc(4px + var(--sal))' }, h('button', { class: 'iconbtn', onclick: () => this.pop() }, icon('back')), h('div', { class: 'ttl' }, h('h1', null, title), subEl));
+    view.append(sc, topbar);
+    sc.append(h('div', { class: 'pad-top', style: 'height:calc(var(--topbar-h) + var(--sat) + 6px)' }));
+    const tl = new Timeline(sc, query, { emptyText: 'Keine Fotos', onCount: n => { subEl.textContent = plural(n, 'Element', 'Elemente'); }, onSelect: (n, on) => this.onSelect(n, on), fsBottom: 20 });
+    sc.append(h('div', { class: 'pad-bot', style: 'height:calc(var(--sab) + 20px)' }));
+    $('#app').insertBefore(view, this.tabbar);
+    this.tabbar.classList.add('hide');
+    requestAnimationFrame(() => requestAnimationFrame(() => view.classList.remove('enter')));
+    const entry = { view, tl, topbar };
+    this.stack.push(entry);
+    this.edgeSwipe(view, () => this.pop());
+    tl.load().catch(e => toast('Laden fehlgeschlagen: ' + e.message));
+  },
+  pop() {
+    const e = this.stack.pop(); if (!e) return;
+    e.tl.setSelecting(false);
+    e.view.classList.add('enter'); setTimeout(() => e.view.remove(), 320);
+    if (!this.stack.length) this.tabbar.classList.remove('hide');
+  },
+  popAll() { while (this.stack.length) this.pop(); },
+  edgeSwipe(view, back) {
+    let s = null;
+    view.addEventListener('touchstart', e => { const t = e.touches[0]; s = t.clientX < 24 ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+    view.addEventListener('touchmove', e => { if (!s) return; const dx = e.touches[0].clientX - s.x; if (dx > 0) { view.style.transition = 'none'; view.style.transform = `translateX(${dx}px)`; } }, { passive: true });
+    view.addEventListener('touchend', e => { if (!s) return; const dx = e.changedTouches[0].clientX - s.x; view.style.transition = ''; view.style.transform = ''; s = null; if (dx > innerWidth * .3) back(); });
+  },
+  pullToRefresh(sc, fn) {
+    const ind = h('div', { class: 'ptr' }, icon('refresh'));
+    sc.parentElement.append(ind);
+    let y0 = null, pull = 0, busy = false;
+    sc.addEventListener('touchstart', e => { y0 = (sc.scrollTop <= 0 && !busy) ? e.touches[0].clientY : null; pull = 0; }, { passive: true });
+    sc.addEventListener('touchmove', e => {
+      if (y0 == null) return; pull = Math.max(0, e.touches[0].clientY - y0);
+      if (sc.scrollTop > 0) { y0 = null; pull = 0; }
+      const p = Math.min(1, pull / 110);
+      ind.style.transition = 'none'; ind.style.transform = `translateY(${-60 + p * 90}px) rotate(${p * 270}deg)`; ind.style.opacity = p;
+    }, { passive: true });
+    sc.addEventListener('touchend', async () => {
+      if (y0 == null) return; y0 = null; ind.style.transition = 'transform .25s, opacity .25s';
+      if (pull > 110) { busy = true; ind.style.transform = 'translateY(30px)'; ind.firstChild.classList.add('spin'); try { await fn(); } catch (e) {} ind.firstChild.classList.remove('spin'); busy = false; }
+      ind.style.transform = 'translateY(-60px)'; ind.style.opacity = 0;
+    });
+  },
+  account() {
+    sheet({ title: UNAME, text: location.host, actions: [
+      { label: 'Fotos hochladen', icon: 'upload', onClick: pickUpload },
+      { label: 'Memories (klassische Ansicht)', icon: 'ext', onClick: () => { location.href = WEB + '/index.php/apps/memories/'; } },
+      { label: 'Nextcloud öffnen', icon: 'ext', onClick: () => { location.href = WEB + '/index.php/apps/files/'; } },
+      { label: 'Neu laden', icon: 'refresh', onClick: () => location.reload() },
+    ] });
+  },
+  // one-time layout report for debugging on the real iPhone (via fotopwa metrics endpoint)
+  reportLayout() {
+    if (!/iPhone|iPad/.test(navigator.userAgent) || sessionStorage.getItem('fpRep')) return;
+    sessionStorage.setItem('fpRep', '1');
+    const inner0 = innerHeight, rs = [];
+    addEventListener('resize', () => rs.push([Math.round(performance.now()), innerHeight]));
+    setTimeout(() => {
+      const r = s => { const e = $(s); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; };
+      const cs = getComputedStyle(H), bs = getComputedStyle(document.body); const m = { app: 'fotos', standalone: !!STANDALONE, modes: ['standalone','fullscreen','minimal-ui','browser'].filter(x => matchMedia(`(display-mode: ${x})`).matches), sa: H.classList.contains('sa'), htmlH: cs.height, htmlPos: cs.position, bodyPos: bs.position, vh100: cssPx('100vh'), lvh: cssPx('100lvh'), dvh: cssPx('100dvh'), inner0, inner: innerHeight, screen: [screen.width, screen.height], resizes: rs, sat: safeTop(), sab: safeBottom(), tabbar: r('.tabbar'), appEl: r('#app'), v: H.dataset.v };
+      const fd = new FormData(); fd.append('m', JSON.stringify(m));
+      fetch(WEB + '/index.php/apps/fotopwa/metrics', { method: 'POST', body: fd, headers: { requesttoken: TOKEN }, credentials: 'same-origin' }).catch(() => {});
+    }, 4000);
+  },
+};
+
+// ---------------------------------------------------------------- Sammlungen
+class Collections {
+  constructor(view) {
+    this.view = view; this.sc = h('div', { class: 'scroller' }); view.append(this.sc);
+  }
+  async render() {
+    if (this.done && !App.collectionsDirty) return;
+    this.done = true; App.collectionsDirty = false;
+    const sc = this.sc; sc.textContent = '';
+    sc.append(h('div', { class: 'pad-top' }));
+    sc.append(h('div', { class: 'quick', style: 'margin-top:8px' },
+      h('button', { class: 'qbtn', onclick: () => App.openCluster('Favoriten', 'fav=1') }, icon('star'), 'Favoriten'),
+      h('button', { class: 'qbtn', onclick: () => App.openCluster('Videos', 'vid=1') }, icon('video'), 'Videos')));
+    const people = h('div', { class: 'sec' }), places = h('div', { class: 'sec' }), albums = h('div', { class: 'sec' }), things = h('div', { class: 'sec' });
+    sc.append(albums, h('div', { class: 'pad-bot' })); // people/places/things are auto-generated: they live in the search tab
+    const cl = b => getJSON(`${API}/clusters/${b}`).catch(() => []);
+    const [pp, pl, al, tg] = await Promise.all([cl('recognize'), cl('places'), loadAlbums(true), cl('tags')]);
+    if (pp.length) {
+      pp.sort((a, b) => (!!b.name - !!a.name) || b.count - a.count);
+      const row = h('div', { class: 'hrow' });
+      for (const p of pp.slice(0, 40)) row.append(h('button', { class: 'person', onclick: () => App.openCluster(p.name || 'Person', `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`) },
+        h('img', { src: `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name || '')));
+      people.append(h('h2', null, 'Personen'), row);
+    }
+    if (pl.length) {
+      pl.sort((a, b) => b.count - a.count);
+      const row = h('div', { class: 'hrow' });
+      for (const p of pl.slice(0, 40)) row.append(h('button', { class: 'place', onclick: () => App.openCluster(p.name, `places=${encodeURIComponent(p.cluster_id)}`) },
+        h('img', { src: `${API}/clusters/places/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name)));
+      places.append(h('h2', null, 'Orte'), row);
+    }
+    const grid = h('div', { class: 'albums' });
+    al.sort((a, b) => (b.last_added_photo || 0) - (a.last_added_photo || 0) || (b.created || 0) - (a.created || 0));
+    for (const a of al) grid.append(h('button', { class: 'album', onclick: () => App.openCluster(a.name, `albums=${encodeURIComponent(a.cluster_id)}`) },
+      h('div', { class: 'cv' }, a.count ? h('img', { src: `${API}/clusters/albums/preview?name=${encodeURIComponent(a.cluster_id)}&c=${a.cover_etag || a.last_added_photo_etag || ''}`, loading: 'lazy', alt: '' }) : icon('album')),
+      h('b', null, a.name), h('small', null, plural(a.count, 'Element', 'Elemente') + (a.user !== UID ? ' · ' + (a.user_display || a.user) : ''))));
+    albums.append(h('h2', null, 'Alben', h('button', { onclick: () => newAlbumSheet() }, '+ Neu')), al.length ? grid : h('p', { class: 'empty', style: 'padding:20px' }, 'Noch keine Alben'));
+    if (tg.length) {
+      tg.sort((a, b) => b.count - a.count);
+      things.append(h('h2', null, 'Dinge'), h('div', { class: 'chips' }, tg.slice(0, 24).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name))));
+    }
+    this.data = { pp, pl, al, tg };
+  }
+}
+
+// ---------------------------------------------------------------- Suche
+const MONTHS = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
+class Search {
+  constructor(view) {
+    this.view = view; this.sc = h('div', { class: 'scroller' }); view.append(this.sc);
+    this.inp = h('input', { type: 'search', placeholder: 'Personen, Orte, Alben, Dinge, Datum …', enterkeyhint: 'search', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
+    this.res = h('div');
+    this.sc.append(h('div', { class: 'pad-top' }), h('div', { class: 'searchbox' }, icon('search'), this.inp), this.res, h('div', { class: 'pad-bot' }));
+    this.inp.addEventListener('input', () => this.update());
+  }
+  async show() {
+    if (!this.data) {
+      const cl = b => getJSON(`${API}/clusters/${b}`).catch(() => []);
+      const [pp, pl, al, tg] = await Promise.all([cl('recognize'), cl('places'), loadAlbums(), cl('tags')]);
+      this.data = { pp, pl, al, tg };
+    }
+    this.update();
+  }
+  update() {
+    const q = this.inp.value.trim().toLowerCase(), d = this.data; const res = this.res; res.textContent = '';
+    if (!d) return;
+    if (!q) { // suggestions
+      const named = d.pp.slice().sort((a, b) => (!!b.name - !!a.name) || b.count - a.count);
+      if (named.length) res.append(h('div', { class: 'sec' }, h('h2', null, 'Personen'), h('div', { class: 'hrow' }, named.slice(0, 40).map(p => h('button', { class: 'person', onclick: () => App.openCluster(p.name || 'Person', `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`) }, h('img', { src: `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name || ''))))));
+      if (d.pl.length) res.append(h('div', { class: 'sec' }, h('h2', null, 'Orte'), h('div', { class: 'hrow' }, d.pl.slice().sort((a, b) => b.count - a.count).slice(0, 40).map(p => h('button', { class: 'place', onclick: () => App.openCluster(p.name, `places=${encodeURIComponent(p.cluster_id)}`) }, h('img', { src: `${API}/clusters/places/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name))))));
+      if (d.tg.length) res.append(h('div', { class: 'sec' }, h('h2', null, 'Dinge'), h('div', { class: 'chips' }, d.tg.slice().sort((a, b) => b.count - a.count).slice(0, 30).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name)))));
+      const years = [...new Set(App.main.days.map(x => dayDate(x.dayid).getUTCFullYear()))];
+      if (years.length) res.append(h('div', { class: 'sec' }, h('h2', null, 'Jahre'), h('div', { class: 'chips' }, years.map(y => h('button', { class: 'chip', onclick: () => this.jump(Math.floor(Date.UTC(y, 11, 31) / 864e5)) }, String(y))))));
+      return;
+    }
+    const hits = [];
+    const m = q.match(/^(?:([a-zäöü]+)\s*)?(\d{4})$/) || q.match(/^([a-zäöü]+)$/);
+    if (m) {
+      const mi = m[1] ? MONTHS.findIndex(x => x.startsWith(m[1])) : -1, y = m[2] ? +m[2] : null;
+      if (y && y > 1900 && y < 2100) { const last = mi >= 0 ? new Date(Date.UTC(y, mi + 1, 0)) : new Date(Date.UTC(y, 11, 31)); hits.push(h('button', { class: 'row', onclick: () => this.jump(Math.floor(last / 864e5)) }, h('div', { class: 'ph' }, icon('cal')), h('div', null, h('b', null, mi >= 0 ? F.month.format(last) : String(y)), h('small', null, 'Zur Zeitleiste springen')))); }
+    }
+    const add = (list, type, img, open, sub) => { for (const x of list) if ((x.name || '').toLowerCase().includes(q)) hits.push(h('button', { class: 'row' + (type === 'Person' ? ' round' : '') , onclick: () => open(x) }, h('img', { src: img(x), loading: 'lazy', alt: '' }), h('div', null, h('b', null, x.name), h('small', null, type + ' · ' + plural(x.count, 'Element', 'Elemente') + (sub ? sub(x) : ''))))); };
+    add(d.pp, 'Person', x => `${API}/clusters/recognize/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `recognize=${encodeURIComponent(UID + '/' + x.cluster_id)}`));
+    add(d.pl, 'Ort', x => `${API}/clusters/places/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `places=${encodeURIComponent(x.cluster_id)}`));
+    add(d.al, 'Album', x => `${API}/clusters/albums/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `albums=${encodeURIComponent(x.cluster_id)}`));
+    add(d.tg, 'Ding', x => `${API}/clusters/tags/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `tags=${encodeURIComponent(x.cluster_id)}`));
+    if (!hits.length) hits.push(h('div', { class: 'empty', style: 'padding:60px 32px' }, 'Keine Treffer für „' + this.inp.value.trim() + '“'));
+    res.append(...hits.slice(0, 80));
+  }
+  jump(dayid) { this.inp.blur(); App.tab('photos'); setTimeout(() => App.main.scrollToDay(dayid), 50); }
+}
+
+App.init();
+window.FotosApp = App; // for debugging/tests
+})();

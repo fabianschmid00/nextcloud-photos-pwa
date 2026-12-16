@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>fotopwa</id>
+    <name>Fotos PWA</name>
+    <summary>Mobile photo app (PWA) for the iPhone home screen, built on Nextcloud Memories</summary>
+    <description>Fotos: a touch-first photo app in the style of Google Photos at /apps/fotopwa/, using the Memories API. Also polishes the Memories web app when installed to the iOS home screen.</description>
+    <version>1.1.6</version>
+    <licence>agpl</licence>
+    <author>local</author>
+    <namespace>FotoPwa</namespace>
+    <category>customization</category>
+    <dependencies>
+        <nextcloud min-version="30" max-version="40"/>
+    </dependencies>
+</info>

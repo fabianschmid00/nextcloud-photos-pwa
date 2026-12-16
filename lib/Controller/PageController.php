@@ -1,0 +1,105 @@
+<?php
+declare(strict_types=1);
+namespace OCA\FotoPwa\Controller;
+
+use OCP\App\IAppManager;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\PublicPage;
+use OCP\AppFramework\Http\ContentSecurityPolicy;
+use OCP\AppFramework\Http\DataDisplayResponse;
+use OCP\AppFramework\Http\JSONResponse;
+use OCP\AppFramework\Http\TemplateResponse;
+use OCP\IRequest;
+use OCP\IURLGenerator;
+use OCP\IUserSession;
+use OCP\Util;
+
+/** "Fotos": standalone mobile photo app on top of the Memories API. */
+class PageController extends Controller {
+    public function __construct(
+        IRequest $request,
+        private IUserSession $session,
+        private IURLGenerator $url,
+        private IAppManager $apps,
+    ) {
+        parent::__construct('fotopwa', $request);
+    }
+
+    #[NoAdminRequired]
+    #[NoCSRFRequired]
+    public function index(): TemplateResponse {
+        $user = $this->session->getUser();
+        $v = $this->apps->getAppVersion('fotopwa');
+        $res = new TemplateResponse('fotopwa', 'app', [
+            'uid' => $user->getUID(),
+            'name' => $user->getDisplayName(),
+            'token' => Util::callRegister(),
+            'v' => $v,
+            'webroot' => $this->url->getWebroot(),
+            'css' => $this->url->linkTo('fotopwa', 'css/fotos.css') . '?v=' . $v,
+            'js' => $this->url->linkTo('fotopwa', 'js/fotos.js') . '?v=' . $v,
+            'icon' => $this->url->linkTo('fotopwa', 'img/icon-180.png') . '?v=' . $v,
+            'nonce' => $this->nonce(),
+        ], TemplateResponse::RENDER_AS_BLANK);
+        $csp = new ContentSecurityPolicy();
+        $csp->addAllowedImageDomain('blob:');
+        $csp->addAllowedImageDomain('data:');
+        $csp->addAllowedImageDomain('https://tile.openstreetmap.org');
+        $csp->addAllowedMediaDomain('blob:');
+        $csp->addAllowedMediaDomain("'self'");
+        $csp->addAllowedWorkerSrcDomain("'self'");
+        $res->setContentSecurityPolicy($csp);
+        return $res;
+    }
+
+    /** CSP nonce for our <script> tag (Nextcloud only allows nonce'd scripts). */
+    private function nonce(): string {
+        try {
+            return \OCP\Server::get(\OC\Security\CSP\ContentSecurityPolicyNonceManager::class)->getNonce();
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    #[PublicPage]
+    #[NoCSRFRequired]
+    public function manifest(): JSONResponse {
+        $base = $this->url->linkToRoute('fotopwa.page.index');
+        $icon = fn (int $s) => ['src' => $this->url->linkTo('fotopwa', "img/icon-$s.png"), 'sizes' => "{$s}x{$s}", 'type' => 'image/png', 'purpose' => 'any'];
+        $res = new JSONResponse([
+            'id' => $base,
+            'name' => 'Fotos',
+            'short_name' => 'Fotos',
+            'start_url' => $base,
+            'scope' => $this->url->getWebroot() . '/',
+            'display' => 'standalone',
+            'orientation' => 'any',
+            'background_color' => '#0f1115',
+            'theme_color' => '#0f1115',
+            'icons' => [$icon(192), $icon(512)],
+        ]);
+        $res->addHeader('Content-Type', 'application/manifest+json');
+        return $res;
+    }
+
+    /** lets an open app notice updates and reload itself */
+    #[PublicPage]
+    #[NoCSRFRequired]
+    public function version(): JSONResponse {
+        $r = new JSONResponse(['v' => $this->apps->getAppVersion('fotopwa')]);
+        $r->addHeader('Cache-Control', 'no-store');
+        return $r;
+    }
+
+    #[PublicPage]
+    #[NoCSRFRequired]
+    public function sw(): DataDisplayResponse {
+        $js = (string) file_get_contents(__DIR__ . '/../../js/sw.js');
+        $res = new DataDisplayResponse($js, 200, ['Content-Type' => 'application/javascript; charset=utf-8']);
+        $res->addHeader('Cache-Control', 'no-cache');
+        $res->setContentSecurityPolicy(new ContentSecurityPolicy()); // connect-src 'self' for fetch() in the worker
+        return $res;
+    }
+}
