@@ -33,6 +33,12 @@ CLIP scores are relative: good matches are often only a few hundredths above poo
    LENS_DB=/var/lib/lens/lens.db
    LENS_ALLOW=127.0.0.1,<Nextcloud server IP>
    ```
+   If the service sits next to Nextcloud on the same network, use the LAN address so photos don't travel through a proxy or tunnel. With a self-signed certificate on the server, keep TLS checking on by trusting exactly that certificate and naming one of the names it contains:
+   ```
+   NC_URL=https://192.168.1.50
+   NC_CA=/etc/lens/nextcloud-origin.pem
+   NC_TLS_NAME=nextcloud
+   ```
 4. Run `lens.py serve` (systemd unit below) and point Memories at it:
    `occ config:system:set memories.lens.daemon_url --value=http://<host>:8790`
 

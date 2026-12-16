@@ -11,7 +11,7 @@ A reconciliation loop walks Memories' catalog (POST /apps/memories/lens/scan) to
 
   lens.py serve   API + reconciliation + embedding (the normal mode)
   lens.py bulk    one full reconciliation pass, then exit (e.g. first run on a machine with a GPU)
-Config via environment: NC_URL, NC_USER, NC_PASS, LENS_DB, LENS_PORT, LENS_ALLOW (comma-separated client IPs).
+Config via environment: NC_URL, NC_CA + NC_TLS_NAME (LAN access with a pinned certificate), NC_USER, NC_PASS, LENS_DB, LENS_PORT, LENS_ALLOW (comma-separated client IPs).
 """
 import base64, io, json, logging, os, queue, sqlite3, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
@@ -47,6 +47,19 @@ model.eval()
 tokenizer = open_clip.get_tokenizer(MODEL)
 http = requests.Session()
 http.auth = AUTH
+if os.environ.get("NC_CA"):
+    # Reach Nextcloud over the LAN (NC_URL=https://<LAN IP>) while still verifying TLS fully:
+    # trust exactly the server's own certificate (NC_CA) and check it for the name in that
+    # certificate (NC_TLS_NAME) instead of the IP.
+    from requests.adapters import HTTPAdapter
+
+    class _PinnedAdapter(HTTPAdapter):
+        def init_poolmanager(self, *a, **kw):
+            kw["assert_hostname"] = os.environ.get("NC_TLS_NAME") or None
+            super().init_poolmanager(*a, **kw)
+
+    http.verify = os.environ["NC_CA"]
+    http.mount(NC.rstrip("/") + "/", _PinnedAdapter(pool_maxsize=32))
 http.headers.update({"OCS-APIRequest": "true"})
 
 # ---------------------------------------------------------------- storage
@@ -181,10 +194,17 @@ def reconcile():
     """Walk Memories' catalog once: embed new/changed photos, drop photos that no longer exist."""
     n_new = 0
     while True:
-        r = http.post(f"{NC}/index.php/apps/memories/lens/scan", timeout=120)
-        if r.status_code == 503:
-            time.sleep(5)
-            continue
+        for attempt in range(6):  # the small server sometimes answers busy/odd errors under load
+            try:
+                r = http.post(f"{NC}/index.php/apps/memories/lens/scan", timeout=120)
+            except requests.RequestException as e:
+                log.warning("scan: %s", e)
+                time.sleep(5 * (attempt + 1))
+                continue
+            if r.status_code < 400 or r.status_code in (401, 403):
+                break
+            log.warning("scan: HTTP %s, retrying", r.status_code)
+            time.sleep(5 * (attempt + 1))
         r.raise_for_status()
         b = r.json()
         files = b["files"]
