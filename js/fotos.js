@@ -1364,12 +1364,7 @@ function story(photos, title, sub) {
 // ================================================================ App shell
 // ---------------------------------------------------------------- search by picture (Lens via this app's own endpoint)
 /** keep the hits that clearly look alike: picture-to-picture scores are high and close together */
-const closeHits = hits => {
-  if (!hits.length) return hits;
-  const best = hits[0].score, cut = Math.max(best - 0.2, 0.55);
-  const out = hits.filter(x => x.score >= cut);
-  return out.length >= 3 ? out : hits.slice(0, 12);
-};
+const closeHits = hits => hits; // the Lens service cuts at "clearly similar" (calibrated per model)
 async function showSimilar(title, req, thumb) {
   const bar = App.progress(true); bar(.4);
   let hits;
@@ -1740,10 +1735,7 @@ async function lensSearch(q, limit = 200) {
     if (r.status === 503) { lensState.ok = false; setTimeout(() => { lensState.ok = true; }, 60e3); return null; }
     if (!r.ok) return null;
     const hits = (await r.json()).filter(x => x.fileid && x.dayid);
-    if (!hits.length) return [];
-    const best = hits[0].score ?? 1;
-    if (q.startsWith('topic:')) return hits; // already classified by the service
-    return hits.filter(x => x.score == null || x.score >= best - 0.045); // CLIP scores are relative: keep the clearly matching ones
+    return hits; // the Lens service already keeps only matching photos (calibrated per model)
   } catch (e) { return null; }
 }
 /** "Things" in Search: fixed topics found by the Lens model (replaces Recognize's object/landmark tags) */

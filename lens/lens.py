@@ -28,7 +28,9 @@ try:
 except ImportError:
     pass
 
-MODEL, PRETRAINED = "xlm-roberta-base-ViT-B-32", "laion5b_s13b_b90k"
+# any open_clip model; default = multilingual SigLIP 2 (German + English queries). Changing it needs a new LENS_DB.
+MODEL = os.environ.get("LENS_MODEL", "ViT-L-16-SigLIP2-256")
+PRETRAINED = os.environ.get("LENS_PRETRAINED", "webli")
 NC = os.environ.get("NC_URL", "").rstrip("/")
 AUTH = (os.environ.get("NC_USER", "lens"), os.environ.get("NC_PASS", ""))
 DB = os.environ.get("LENS_DB", "/var/lib/lens/lens.db")
@@ -44,6 +46,12 @@ dev = "cuda" if torch.cuda.is_available() else "cpu"
 torch.set_num_threads(max(1, os.cpu_count() or 1))
 model, _, preprocess = open_clip.create_model_and_transforms(MODEL, pretrained=PRETRAINED, device=dev)
 model.eval()
+LOGIT_SCALE = float(model.logit_scale.exp()) if hasattr(model, "logit_scale") else 100.0
+# SigLIP models are trained with a sigmoid, so sigmoid(scale * cos + bias) is a real "does this text match" probability:
+# results can be cut at an absolute level instead of "close to the best hit" (absent things then give no results).
+LOGIT_BIAS = float(model.logit_bias) if getattr(model, "logit_bias", None) is not None else None
+TEXT_MIN = float(os.environ.get("LENS_TEXT_MIN", "0.001"))  # min. match probability for text search (SigLIP)
+TEXT_FALLBACK = 12  # nothing above TEXT_MIN: show the best few anyway
 tokenizer = open_clip.get_tokenizer(MODEL)
 http = requests.Session()
 http.auth = AUTH
@@ -68,6 +76,13 @@ db = sqlite3.connect(DB, check_same_thread=False)
 db.execute("pragma journal_mode=wal")
 db.execute("""create table if not exists photos (fileid integer primary key, parent_id integer, etag text, w integer, h integer,
               mimetype text, epoch integer, dayid integer, vec blob)""")
+db.execute("create table if not exists meta (k text primary key, v text)")
+_m = db.execute("select v from meta where k='model'").fetchone()
+if not _m:  # databases from before LENS_MODEL existed hold the old default model's vectors
+    _m = ("xlm-roberta-base-ViT-B-32/laion5b_s13b_b90k",) if db.execute("select 1 from photos limit 1").fetchone() else (f"{MODEL}/{PRETRAINED}",)
+    db.execute("insert into meta values ('model', ?)", _m); db.commit()
+if _m[0] != f"{MODEL}/{PRETRAINED}":
+    sys.exit(f"{DB} holds vectors of {_m[0]}, not {MODEL}/{PRETRAINED}: use a new LENS_DB (or set LENS_MODEL/LENS_PRETRAINED back)")
 dblock = threading.Lock()
 
 
@@ -138,7 +153,7 @@ class Index:
         k = list(TOPICS).index(key)
         with self.lock:
             if getattr(self, "probs_for", None) is not self.vecs:  # classify all photos once per index version
-                logits = 100.0 * (self.vecs @ topic_matrix().T)
+                logits = LOGIT_SCALE * (self.vecs @ topic_matrix().T)
                 logits -= logits.max(axis=1, keepdims=True)
                 p = np.exp(logits); p /= p.sum(axis=1, keepdims=True)
                 self.probs, self.probs_for = p.astype(np.float32), self.vecs
@@ -152,7 +167,20 @@ class Index:
         with torch.no_grad():
             q = model.encode_text(tokenizer([text]).to(dev))
             q = torch.nn.functional.normalize(q, dim=-1)[0].float().cpu().numpy()
-        return self.nearest(q, folders, limit)
+        hits = self.nearest(q, folders, limit)
+        if LOGIT_BIAS is None:
+            return hits
+        for h in hits:  # score = match probability
+            h["score"] = round(float(1 / (1 + np.exp(-(LOGIT_SCALE * h["score"] + LOGIT_BIAS)))), 6)
+        good = [h for h in hits if h["score"] >= TEXT_MIN]
+        return good or hits[:TEXT_FALLBACK]
+
+    def close(self, hits):
+        """Image-to-image: keep the clearly similar photos (SigLIP similarities sit much higher than CLIP's)."""
+        if LOGIT_BIAS is None or not hits:
+            return hits
+        cut = max(hits[0]["score"] - 0.1, 0.8)
+        return [h for h in hits if h["score"] >= cut] or hits[:TEXT_FALLBACK]
 
     def search_image(self, data, folders, limit):
         """Photos that look like an uploaded image (camera shot, screenshot, any picture)."""
@@ -160,7 +188,7 @@ class Index:
         with torch.no_grad():
             q = model.encode_image(preprocess(im).unsqueeze(0).to(dev))
             q = torch.nn.functional.normalize(q, dim=-1)[0].float().cpu().numpy()
-        return self.nearest(q, folders, limit)
+        return self.close(self.nearest(q, folders, limit))
 
     def similar(self, fileid, folders, limit):
         """Photos that look like an already indexed photo; None if that photo is not indexed (yet)."""
@@ -171,7 +199,7 @@ class Index:
             if not len(pos):
                 return None
             q = self.vecs[pos[0]].copy()
-        return [x for x in self.nearest(q, folders, limit + 1) if x["fileid"] != fileid][:limit]
+        return self.close([x for x in self.nearest(q, folders, limit + 1) if x["fileid"] != fileid][:limit])
 
     def nearest(self, q, folders, limit):
         if self.dirty:
@@ -273,9 +301,66 @@ def embedder():
         index.dirty = True
 
 
+# ---------------------------------------------------------------- faces (for Recognize, through the Fotos app)
+# Recognize can hand face detection to a Nextcloud TaskProcessing provider ("recognize:image:facerecognition",
+# 512-dim buffalo_l embeddings) and keeps doing the clustering, naming and merging itself. The Fotos app is that
+# provider and asks this service: InsightFace buffalo_l (RetinaFace/SCRFD detector + ArcFace), far more accurate
+# than Recognize's built-in face model. Results are cached per file (also filled in bulk from a GPU machine).
+FACE_MAX = 1600
+db.execute("create table if not exists faces (fileid integer primary key, etag text, faces text)")
+_face_app = None
+face_lock = threading.Lock()
+
+
+def face_app():
+    global _face_app
+    if _face_app is None:
+        from insightface.app import FaceAnalysis
+        gpu = dev == "cuda"
+        a = FaceAnalysis(name="buffalo_l", root=os.environ.get("LENS_FACE_MODELS", os.path.expanduser("~/.insightface")),
+                         allowed_modules=["detection", "recognition"],
+                         providers=["CUDAExecutionProvider", "CPUExecutionProvider"] if gpu else ["CPUExecutionProvider"])
+        a.prepare(ctx_id=0 if gpu else -1, det_size=(640, 640), det_thresh=0.5)
+        _face_app = a
+    return _face_app
+
+
+def detect_faces(im):
+    """faces in a PIL image (already oriented): Recognize's format, coordinates relative to the image"""
+    im = im.convert("RGB")
+    im.thumbnail((FACE_MAX, FACE_MAX))
+    arr = np.asarray(im)[:, :, ::-1].copy()
+    H, W = arr.shape[:2]
+    with face_lock:
+        found = face_app().get(arr)
+    return [{"x": round(float(f.bbox[0]) / W, 5), "y": round(float(f.bbox[1]) / H, 5),
+             "width": round(float(f.bbox[2] - f.bbox[0]) / W, 5), "height": round(float(f.bbox[3] - f.bbox[1]) / H, 5),
+             "score": round(float(f.det_score), 4), "vector": [round(float(v), 6) for v in f.normed_embedding]} for f in found]
+
+
+def faces_for(fileid):
+    with dblock:
+        row = db.execute("select faces from faces where fileid=?", (fileid,)).fetchone()
+    if row:
+        return json.loads(row[0])
+    r = http.get(f"{NC}/index.php/apps/memories/lens/file/{fileid}", timeout=120)
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
+    meta = json.loads(base64.b64decode(r.headers.get("X-Memories-Metadata", "") or "e30=") or "{}")
+    im = Image.open(io.BytesIO(r.content))
+    im.draft("RGB", (FACE_MAX, FACE_MAX))
+    faces = detect_faces(ImageOps.exif_transpose(im))
+    with dblock:
+        db.execute("insert or replace into faces values (?,?,?)", (fileid, meta.get("etag"), json.dumps(faces)))
+        db.commit()
+    return faces
+
+
 def delete(fileid):
     with dblock:
         db.execute("delete from photos where fileid=?", (fileid,))
+        db.execute("delete from faces where fileid=?", (fileid,))
         db.commit()
     index.dirty = True
 
@@ -370,6 +455,18 @@ def serve():
 
     def _limit(v):
         return max(1, min(2000, int(v or 50)))
+
+    @app.post("/v1/faces")
+    def faces(body: dict):
+        """{fileids: [...]} -> {faces: {fileid: [face, ...] | null}} (null: file not found or not readable)"""
+        out = {}
+        for fid in [int(x) for x in body.get("fileids", [])][:1000]:
+            try:
+                out[str(fid)] = faces_for(fid)
+            except Exception as e:  # noqa: BLE001 - one bad file must not fail the whole batch
+                log.warning("faces %s failed: %s", fid, e)
+                out[str(fid)] = None
+        return {"faces": out}
 
     @app.post("/v1/similar")
     def similar(body: dict):

@@ -10,6 +10,9 @@ use OCP\AppFramework\Bootstrap\IRegistrationContext;
 class Application extends App implements IBootstrap {
     public const APP_ID = 'fotopwa';
     public function __construct() { parent::__construct(self::APP_ID); }
-    public function register(IRegistrationContext $context): void {}
+    public function register(IRegistrationContext $context): void {
+        // face detection for Recognize (used when Recognize runs with taskprocessing.enabled = true)
+        $context->registerTaskProcessingProvider(\OCA\FotoPwa\TaskProcessing\FaceProvider::class);
+    }
     public function boot(IBootContext $context): void {}
 }
