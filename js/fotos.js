@@ -1742,22 +1742,21 @@ async function lensSearch(q, limit = 200) {
     const hits = (await r.json()).filter(x => x.fileid && x.dayid);
     if (!hits.length) return [];
     const best = hits[0].score ?? 1;
+    if (q.startsWith('topic:')) return hits; // already classified by the service
     return hits.filter(x => x.score == null || x.score >= best - 0.045); // CLIP scores are relative: keep the clearly matching ones
   } catch (e) { return null; }
 }
 /** "Things" in Search: fixed topics found by the Lens model (replaces Recognize's object/landmark tags) */
 const CATEGORIES = [
-  ['Strand', 'Beach', 'a photo of a beach'], ['Berge', 'Mountains', 'a photo of mountains'], ['Essen', 'Food', 'a photo of food on a plate'],
-  ['Sonnenuntergang', 'Sunsets', 'a photo of a sunset'], ['Hunde', 'Dogs', 'a photo of a dog'], ['Katzen', 'Cats', 'a photo of a cat'],
-  ['Schnee', 'Snow', 'a photo of snow'], ['Blumen', 'Flowers', 'a photo of flowers'], ['Wald', 'Forest', 'a photo of a forest'],
-  ['Stadt', 'City', 'a photo of a city street with buildings'], ['See & Meer', 'Lakes & sea', 'a photo of a lake or the sea'], ['Autos', 'Cars', 'a photo of a car'],
-  ['Feiern', 'Parties', 'a photo of people at a party'], ['Sport', 'Sports', 'a photo of people doing sports'], ['Kinder', 'Kids', 'a photo of a child'],
-  ['Gebäude', 'Architecture', 'a photo of a famous building'], ['Tiere', 'Animals', 'a photo of an animal'], ['Pflanzen', 'Plants', 'a photo of plants'],
-  ['Dokumente', 'Documents', 'a photo of a document or a receipt'], ['Screenshots', 'Screenshots', 'a screenshot of a phone screen'],
-].map(([de, en, q]) => ({ key: en, name: LANG === 'de' ? de : en, q }));
-const CAT_MIN = 0.2; // below this even the best match is not really that topic (e.g. no cats in the library)
-const catCache = (() => { try { const c = JSON.parse(localStorage.getItem('fpCats') || '{}'); return c.ts > Date.now() - 864e5 ? c : { ts: Date.now(), m: {} }; } catch (e) { return { ts: Date.now(), m: {} }; } })();
-const saveCats = () => { try { localStorage.setItem('fpCats', JSON.stringify(catCache)); } catch (e) {} };
+  ['beach', 'Strand', 'Beach'], ['mountains', 'Berge', 'Mountains'], ['food', 'Essen', 'Food'], ['sunset', 'Sonnenuntergang', 'Sunsets'],
+  ['water', 'See & Meer', 'Lakes & sea'], ['snow', 'Schnee', 'Snow'], ['forest', 'Wald', 'Forest'], ['city', 'Stadt', 'City'],
+  ['architecture', 'Gebäude', 'Architecture'], ['party', 'Feiern', 'Parties'], ['sports', 'Sport', 'Sports'], ['kids', 'Kinder', 'Kids'],
+  ['dog', 'Hunde', 'Dogs'], ['cat', 'Katzen', 'Cats'], ['animals', 'Tiere', 'Animals'], ['flowers', 'Blumen', 'Flowers'],
+  ['plants', 'Pflanzen', 'Plants'], ['car', 'Autos', 'Cars'], ['documents', 'Dokumente', 'Documents'], ['screenshots', 'Screenshots', 'Screenshots'],
+].map(([key, de, en]) => ({ key, name: LANG === 'de' ? de : en, q: 'topic:' + key })); // classified by the Lens service
+const CAT_MIN = 3; // show a topic only with at least this many photos
+const catCache = (() => { try { const c = JSON.parse(localStorage.getItem('fpCats2') || '{}'); return c.ts > Date.now() - 864e5 ? c : { ts: Date.now(), m: {} }; } catch (e) { return { ts: Date.now(), m: {} }; } })();
+const saveCats = () => { try { localStorage.setItem('fpCats2', JSON.stringify(catCache)); } catch (e) {} };
 const openCategory = async c => {
   const hits = await lensSearch(c.q, 500);
   if (!hits) { toast(T('Die Bildsuche ist gerade nicht verfügbar')); return; }
@@ -2034,7 +2033,7 @@ class Search {
         for (const c of missing) {
           const hits = await lensSearch(c.q, 30);
           if (hits === null) break; // service not available: keep what we have, try again later
-          catCache.m[c.key] = hits.length && hits[0].score >= CAT_MIN ? { fileid: hits[0].fileid, etag: hits[0].etag } : null;
+          catCache.m[c.key] = hits.length >= CAT_MIN ? { fileid: hits[0].fileid, etag: hits[0].etag } : null;
           saveCats();
           if (sec.isConnected) row.replaceChildren(...shown().map(tile));
         }

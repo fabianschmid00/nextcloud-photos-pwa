@@ -71,6 +71,50 @@ db.execute("""create table if not exists photos (fileid integer primary key, par
 dblock = threading.Lock()
 
 
+# ---------------------------------------------------------------- topics (zero-shot classification)
+# "Things" in the app: each photo is compared with all topics plus some background classes at once (softmax),
+# so a topic only gets photos that fit it better than anything else - unlike a plain search, which always
+# returns the "closest" photos even if the library has no beach at all. Queried as text "topic:<key>".
+TOPICS = {
+    "beach": ["a photo of a beach", "a photo of a sandy beach with the sea"],
+    "mountains": ["a photo of mountains", "a photo of a mountain landscape"],
+    "food": ["a photo of food", "a photo of a meal on a plate"],
+    "sunset": ["a photo of a sunset", "a photo of a sunrise sky"],
+    "dog": ["a photo of a dog"],
+    "cat": ["a photo of a cat"],
+    "snow": ["a photo of snow", "a photo of a winter landscape with snow"],
+    "flowers": ["a photo of flowers", "a close-up photo of a flower"],
+    "forest": ["a photo of a forest", "a photo of trees in a forest"],
+    "city": ["a photo of a city street", "a photo of a city skyline"],
+    "water": ["a photo of a lake", "a photo of the sea", "a photo of a river"],
+    "car": ["a photo of a car"],
+    "party": ["a photo of people at a party", "a photo of a celebration"],
+    "sports": ["a photo of people doing sports"],
+    "kids": ["a photo of a child", "a photo of a baby"],
+    "architecture": ["a photo of a building", "a photo of a church", "a photo of architecture"],
+    "animals": ["a photo of an animal", "a photo of a bird", "a photo of a wild animal"],
+    "plants": ["a photo of plants", "a photo of a garden"],
+    "documents": ["a photo of a document", "a photo of a receipt", "a photo of a page of text"],
+    "screenshots": ["a screenshot of a phone screen", "a screenshot of an app"],
+}
+BACKGROUND = ["a photo", "a photo of a person", "a photo of a group of people", "a selfie", "a photo of a room",
+              "a photo of an object", "a blurry photo", "a dark photo", "a photo of a street", "a photo of a landscape"]
+TOPIC_MIN = float(os.environ.get("LENS_TOPIC_MIN", "0.3"))
+_topic_text = None
+
+
+def topic_matrix():
+    global _topic_text
+    if _topic_text is None:
+        rows = []
+        with torch.no_grad():
+            for prompts in [*TOPICS.values(), *[[b] for b in BACKGROUND]]:
+                e = torch.nn.functional.normalize(model.encode_text(tokenizer(prompts).to(dev)), dim=-1).mean(0)
+                rows.append(torch.nn.functional.normalize(e, dim=-1).float().cpu().numpy())
+        _topic_text = np.stack(rows)
+    return _topic_text
+
+
 class Index:
     """All vectors in memory for brute-force cosine search (20k photos x 512 floats = 40 MB)."""
     def __init__(self):
@@ -88,7 +132,23 @@ class Index:
             self.vecs = np.stack([np.frombuffer(r[8], dtype=np.float16) for r in rows]).astype(np.float32) if rows else np.zeros((0, 512), np.float32)
             self.dirty = False
 
+    def topic(self, key, folders, limit):
+        if self.dirty:
+            self.load()
+        k = list(TOPICS).index(key)
+        with self.lock:
+            if getattr(self, "probs_for", None) is not self.vecs:  # classify all photos once per index version
+                logits = 100.0 * (self.vecs @ topic_matrix().T)
+                logits -= logits.max(axis=1, keepdims=True)
+                p = np.exp(logits); p /= p.sum(axis=1, keepdims=True)
+                self.probs, self.probs_for = p.astype(np.float32), self.vecs
+            scores = self.probs[:, k].copy()
+            scores[scores < TOPIC_MIN] = -1
+        return self.rank(scores, folders, limit)
+
     def search(self, text, folders, limit):
+        if text.startswith("topic:") and text[6:] in TOPICS:
+            return self.topic(text[6:], folders, limit)
         with torch.no_grad():
             q = model.encode_text(tokenizer([text]).to(dev))
             q = torch.nn.functional.normalize(q, dim=-1)[0].float().cpu().numpy()
@@ -120,6 +180,12 @@ class Index:
             if not len(self.ids):
                 return []
             scores = self.vecs @ q
+        return self.rank(scores, folders, limit)
+
+    def rank(self, scores, folders, limit):
+        with self.lock:
+            if not len(self.ids):
+                return []
             if folders is not None:
                 scores = np.where(np.isin(self.parents, np.array(folders, dtype=np.int64)), scores, -1)
             top = np.argsort(-scores)[:limit]
