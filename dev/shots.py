@@ -186,6 +186,18 @@ with sync_playwright() as p:
              time.sleep(.6); shot("f_date")
              pg.locator(".sheet input").fill("2019-07-14T15:30"); pg.locator(".sheet .act.primary").click(); time.sleep(5); shot("f_date_done")
              print("DATE", pg.evaluate("(async()=>{const r=await fetch('/index.php/apps/memories/api/days',{headers:{'OCS-APIRequest':'true'}});const d=await r.json();return d.filter(x=>x.dayid===18091).map(x=>x.count)})()"))
+         elif s == "similar":
+             pg.locator(".cell img.ld").nth(6).click(); time.sleep(1.5)
+             pg.locator(".v-top .iconbtn").last.click(); time.sleep(.6); shot("f_sim_menu")
+             pg.locator(".sheet .act", has_text="Similar").first.click(); time.sleep(3); shot("f_sim")
+             print("SIMILAR", pg.locator(".push .topbar .sub").last.inner_text())
+             pg.locator(".push .topbar .iconbtn").first.click(); time.sleep(.6)
+             pg.locator(".tab").nth(2).click(); time.sleep(1.5); shot("f_picsearch_box")
+             with pg.expect_file_chooser() as fc:
+                 pg.locator(".picsearch").click()
+             fc.value.set_files("/t/query.jpg"); time.sleep(4); shot("f_picsearch")
+             print("PICSEARCH", pg.locator(".push .topbar .sub").last.inner_text())
+             pg.locator(".push .topbar .iconbtn").first.click(); time.sleep(.6); pg.locator(".tab").nth(0).click(); time.sleep(.5)
          elif s == "account":
              pg.locator(".avatar").click(); time.sleep(.6); shot("f_account"); pg.locator(".sheet-bg").click(); time.sleep(.4)
     finally:

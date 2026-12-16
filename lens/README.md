@@ -11,6 +11,10 @@ A small service that implements the Memories "Lens" protocol. Memories forwards 
 
 CLIP scores are relative: good matches are often only a few hundredths above poor ones. The app therefore keeps the results within 0.045 of the best hit.
 
+## Search by picture
+
+Besides the Memories protocol the service offers `POST /v1/similar` (`{fileid, limit}`: photos that look like an indexed photo) and `POST /v1/search_image?limit=` (the picture as request body). Memories doesn't use these; the Fotos app calls them from its own endpoints (`/apps/fotopwa/api/similar/{fileid}`, `/apps/fotopwa/api/similar-image`) and drops every hit the user can't open.
+
 ## Setup
 
 1. Create a Nextcloud user for the service (no admin rights) and an app password for it:

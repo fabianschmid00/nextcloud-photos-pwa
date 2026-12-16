@@ -13,7 +13,7 @@ A reconciliation loop walks Memories' catalog (POST /apps/memories/lens/scan) to
   lens.py bulk    one full reconciliation pass, then exit (e.g. first run on a machine with a GPU)
 Config via environment: NC_URL, NC_CA + NC_TLS_NAME (LAN access with a pinned certificate), NC_USER, NC_PASS, LENS_DB, LENS_PORT, LENS_ALLOW (comma-separated client IPs).
 """
-import base64, io, json, logging, os, queue, sqlite3, sys, threading, time
+import asyncio, base64, io, json, logging, os, queue, sqlite3, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -89,11 +89,33 @@ class Index:
             self.dirty = False
 
     def search(self, text, folders, limit):
-        if self.dirty:
-            self.load()
         with torch.no_grad():
             q = model.encode_text(tokenizer([text]).to(dev))
             q = torch.nn.functional.normalize(q, dim=-1)[0].float().cpu().numpy()
+        return self.nearest(q, folders, limit)
+
+    def search_image(self, data, folders, limit):
+        """Photos that look like an uploaded image (camera shot, screenshot, any picture)."""
+        im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+        with torch.no_grad():
+            q = model.encode_image(preprocess(im).unsqueeze(0).to(dev))
+            q = torch.nn.functional.normalize(q, dim=-1)[0].float().cpu().numpy()
+        return self.nearest(q, folders, limit)
+
+    def similar(self, fileid, folders, limit):
+        """Photos that look like an already indexed photo; None if that photo is not indexed (yet)."""
+        if self.dirty:
+            self.load()
+        with self.lock:
+            pos = np.flatnonzero(self.ids == fileid)
+            if not len(pos):
+                return None
+            q = self.vecs[pos[0]].copy()
+        return [x for x in self.nearest(q, folders, limit + 1) if x["fileid"] != fileid][:limit]
+
+    def nearest(self, q, folders, limit):
+        if self.dirty:
+            self.load()
         with self.lock:
             if not len(self.ids):
                 return []
@@ -108,7 +130,6 @@ class Index:
                 fid, _, w, h, etag, mime, epoch, dayid, _ = self.meta[i]
                 out.append({"fileid": fid, "score": round(float(scores[i]), 4), "w": w, "h": h, "etag": etag, "mimetype": mime, "epoch": epoch, "dayid": dayid})
             return out
-
 
 index = Index()
 
@@ -277,6 +298,27 @@ def serve():
         if not text:
             return JSONResponse({"message": "empty"}, status_code=400)
         return {"hits": index.search(text, body.get("folders"), max(1, min(500, int(body.get("limit", 50)))))}
+
+    def _limit(v):
+        return max(1, min(2000, int(v or 50)))
+
+    @app.post("/v1/similar")
+    def similar(body: dict):
+        hits = index.similar(int(body["fileid"]), body.get("folders"), _limit(body.get("limit")))
+        if hits is None:
+            return JSONResponse({"message": "not indexed"}, status_code=404)
+        return {"hits": hits}
+
+    @app.post("/v1/search_image")
+    async def search_image(request: Request, limit: int = 50):
+        data = await request.body()
+        if not data or len(data) > 15_000_000:
+            return JSONResponse({"message": "send one image (max 15 MB) as the request body"}, status_code=400)
+        try:
+            hits = await asyncio.to_thread(index.search_image, data, None, _limit(limit))
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"message": f"not an image: {e}"}, status_code=400)
+        return {"hits": hits}
 
     @app.get("/v1/status")
     async def status():

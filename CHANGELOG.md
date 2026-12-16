@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+- Search with a photo: take a picture, or choose one from the phone, and see the photos in your library that look like it (camera button in the search field)
+- "Similar photos" for any photo, in the viewer and selection menus
+- Both need a Lens service (see lens/); results are checked against the user's own files
+
 ## 1.6.1
 - Map: the back button was hidden behind the map; it is now a white round button
 
