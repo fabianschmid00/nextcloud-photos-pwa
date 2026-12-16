@@ -72,6 +72,7 @@ const ICONS = {
   tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>',
   updown: '<path d="M7 9l5-5 5 5"/><path d="M7 15l5 5 5-5"/>',
   refresh: '<path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+  merge: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
   globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
   ext: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>',
   more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
@@ -83,7 +84,7 @@ const icon = (n, cls = '') => { const s = document.createElementNS('http://www.w
 // ---------------------------------------------------------------- i18n: German source strings, English translations (user's Nextcloud language, overridable)
 const LANG = (() => { const o = localStorage.getItem('fpLang'); if (o) return o; const l = (H.dataset.lang || navigator.language || 'en').toLowerCase(); return l.startsWith('de') ? 'de' : 'en'; })();
 H.lang = LANG;
-const EN = {"Abbrechen": "Cancel", "Teilen wird hier nicht unterstützt": "Sharing is not supported here", "Teilen fehlgeschlagen": "Sharing failed", "Foto": "photo", "Fotos": "Photos", "Teilen": "Share", "Wird vorbereitet …": "Preparing …", "Datei konnte nicht geladen werden": "Could not load the file", "Zu Album hinzufügen": "Add to album", "Neues Album": "New album", "Albumname": "Album name", "Album konnte nicht erstellt werden": "Could not create the album", "Erstellen": "Create", "Umbenennen": "Rename", "Album umbenannt": "Album renamed", "Umbenennen fehlgeschlagen": "Renaming failed", "Album umbenennen": "Rename album", "Speichern": "Save", "Album löschen": "Delete album", "Nur das Album wird gelöscht. Die Fotos bleiben in deiner Zeitleiste.": "Only the album is deleted. The photos stay in your timeline.", "Album gelöscht": "Album deleted", "Löschen fehlgeschlagen": "Deleting failed", "Wird geladen …": "Loading …", "Alle": "All", "Keine": "None", "Papierkorb": "Trash", "Tippe Fotos an, um sie auszuwählen. Gedrückt halten und ziehen wählt mehrere aus.": "Tap photos to select them. Press and hold, then drag to select several.", "Element": "item", "Elemente": "items", "Der Papierkorb ist leer": "Trash is empty", "Wiederherstellen": "Restore", "Das kann nicht rückgängig gemacht werden.": "This cannot be undone.", "Endgültig löschen": "Delete permanently", "Konnte nicht geladen werden": "Could not be loaded", "Keine Fotos": "No photos", "Favorit": "Favorite", "Info": "Info", "Löschen": "Delete", "Zu Favoriten hinzugefügt": "Added to favorites", "Aus Favoriten entfernt": "Removed from favorites", "Fehler: ": "Error: ", "In den Papierkorb verschieben?": "Move to trash?", "Du kannst das Foto in Nextcloud aus dem Papierkorb wiederherstellen.": "You can restore the photo from the trash.", "In den Papierkorb verschoben": "Moved to trash", "Original herunterladen": "Download original", "In Nextcloud Dateien zeigen": "Show in Nextcloud Files", "Details": "Details", " Uhr": "", "Ort": "Place", "Hochladen": "Upload", "Album": "Album", "Entfernen": "Remove", "Sie werden in den Nextcloud-Papierkorb verschoben.": "They will be moved to the Nextcloud trash.", "Sammlungen": "Collections", "Suche": "Search", "Fotos konnten nicht geladen werden: ": "Could not load photos: ", "Auswählen": "Select", "Laden fehlgeschlagen: ": "Loading failed: ", "Fotos hochladen": "Upload photos", "Nextcloud-App öffnen": "Open Nextcloud app", "Neu laden": "Reload", "Favoriten": "Favorites", "Videos": "Videos", "Person": "Person", "Personen": "People", "Orte": "Places", "Alben": "Albums", "+ Neu": "+ New", "Noch keine Alben": "No albums yet", "Dinge": "Things", "Personen, Orte, Alben, Dinge, Datum …": "People, places, albums, things, dates …", "Jahre": "Years", "Zur Zeitleiste springen": "Jump to timeline", "Ding": "Thing", "Datei": "file", "Dateien": "files", "Nicht angemeldet": "Not logged in", "Sprache: Deutsch": "Language: English", "{n} zu „{name}“ hinzugefügt": "{n} added to “{name}”", "{done} hochgeladen, {failed} fehlgeschlagen": "{done} uploaded, {failed} failed", "{n} hochgeladen": "{n} uploaded", "Album „{name}“ löschen?": "Delete album “{name}”?", "{n} aus dem Album entfernt": "{n} removed from the album", "{n} ausgewählt": "{n} selected", "{n} wiederhergestellt": "{n} restored", "{n} endgültig löschen?": "Delete {n} permanently?", "{n} endgültig gelöscht": "{n} permanently deleted", "Vor 1 Jahr": "1 year ago", "Vor {n} Jahren": "{n} years ago", "{n} löschen?": "Delete {n}?", "Keine Treffer für „{q}“": "No results for “{q}”", "{n} teilen": "Share {n}"};
+const EN = {"Unbenannte Person": "Unnamed person", "Namen hinzufügen": "Add name", "Mit anderer Person zusammenführen": "Merge with another person", "Name": "Name", "„{name}“ gibt es schon": "“{name}” already exists", "Sollen die beiden Personen zusammengeführt werden?": "Merge the two people?", "Zusammenführen": "Merge", "Person umbenannt": "Person renamed", "Person umbenennen": "Rename person", "Person suchen": "Search people", "Personen zusammenführen?": "Merge people?", "Alle Fotos von „{a}“ werden „{b}“ zugeordnet.": "All photos of “{a}” will be assigned to “{b}”.", "Zusammenführen mit …": "Merge with …", "Zusammenführen fehlgeschlagen": "Merging failed", "{done} zusammengeführt, {failed} fehlgeschlagen": "{done} merged, {failed} failed", "Personen zusammengeführt": "People merged","Abbrechen": "Cancel", "Teilen wird hier nicht unterstützt": "Sharing is not supported here", "Teilen fehlgeschlagen": "Sharing failed", "Foto": "photo", "Fotos": "Photos", "Teilen": "Share", "Wird vorbereitet …": "Preparing …", "Datei konnte nicht geladen werden": "Could not load the file", "Zu Album hinzufügen": "Add to album", "Neues Album": "New album", "Albumname": "Album name", "Album konnte nicht erstellt werden": "Could not create the album", "Erstellen": "Create", "Umbenennen": "Rename", "Album umbenannt": "Album renamed", "Umbenennen fehlgeschlagen": "Renaming failed", "Album umbenennen": "Rename album", "Speichern": "Save", "Album löschen": "Delete album", "Nur das Album wird gelöscht. Die Fotos bleiben in deiner Zeitleiste.": "Only the album is deleted. The photos stay in your timeline.", "Album gelöscht": "Album deleted", "Löschen fehlgeschlagen": "Deleting failed", "Wird geladen …": "Loading …", "Alle": "All", "Keine": "None", "Papierkorb": "Trash", "Tippe Fotos an, um sie auszuwählen. Gedrückt halten und ziehen wählt mehrere aus.": "Tap photos to select them. Press and hold, then drag to select several.", "Element": "item", "Elemente": "items", "Der Papierkorb ist leer": "Trash is empty", "Wiederherstellen": "Restore", "Das kann nicht rückgängig gemacht werden.": "This cannot be undone.", "Endgültig löschen": "Delete permanently", "Konnte nicht geladen werden": "Could not be loaded", "Keine Fotos": "No photos", "Favorit": "Favorite", "Info": "Info", "Löschen": "Delete", "Zu Favoriten hinzugefügt": "Added to favorites", "Aus Favoriten entfernt": "Removed from favorites", "Fehler: ": "Error: ", "In den Papierkorb verschieben?": "Move to trash?", "Du kannst das Foto in Nextcloud aus dem Papierkorb wiederherstellen.": "You can restore the photo from the trash.", "In den Papierkorb verschoben": "Moved to trash", "Original herunterladen": "Download original", "In Nextcloud Dateien zeigen": "Show in Nextcloud Files", "Details": "Details", " Uhr": "", "Ort": "Place", "Hochladen": "Upload", "Album": "Album", "Entfernen": "Remove", "Sie werden in den Nextcloud-Papierkorb verschoben.": "They will be moved to the Nextcloud trash.", "Sammlungen": "Collections", "Suche": "Search", "Fotos konnten nicht geladen werden: ": "Could not load photos: ", "Auswählen": "Select", "Laden fehlgeschlagen: ": "Loading failed: ", "Fotos hochladen": "Upload photos", "Nextcloud-App öffnen": "Open Nextcloud app", "Neu laden": "Reload", "Favoriten": "Favorites", "Videos": "Videos", "Person": "Person", "Personen": "People", "Orte": "Places", "Alben": "Albums", "+ Neu": "+ New", "Noch keine Alben": "No albums yet", "Dinge": "Things", "Personen, Orte, Alben, Dinge, Datum …": "People, places, albums, things, dates …", "Jahre": "Years", "Zur Zeitleiste springen": "Jump to timeline", "Ding": "Thing", "Datei": "file", "Dateien": "files", "Nicht angemeldet": "Not logged in", "Sprache: Deutsch": "Language: English", "{n} zu „{name}“ hinzugefügt": "{n} added to “{name}”", "{done} hochgeladen, {failed} fehlgeschlagen": "{done} uploaded, {failed} failed", "{n} hochgeladen": "{n} uploaded", "Album „{name}“ löschen?": "Delete album “{name}”?", "{n} aus dem Album entfernt": "{n} removed from the album", "{n} ausgewählt": "{n} selected", "{n} wiederhergestellt": "{n} restored", "{n} endgültig löschen?": "Delete {n} permanently?", "{n} endgültig gelöscht": "{n} permanently deleted", "Vor 1 Jahr": "1 year ago", "Vor {n} Jahren": "{n} years ago", "{n} löschen?": "Delete {n}?", "Keine Treffer für „{q}“": "No results for “{q}”", "{n} teilen": "Share {n}"};
 const T = (s, v) => { let r = LANG === 'de' ? s : (EN[s] ?? s); if (v) for (const k in v) r = r.split('{' + k + '}').join(v[k]); return r; };
 
 // ---------------------------------------------------------------- formatting (Memories stores local time as UTC epoch)
@@ -311,6 +312,83 @@ async function removeFromAlbum(entry) {
   entry.tl.removePhotos(ps.slice(0, n));
   loadAlbums(true); App.collectionsDirty = true;
   toast(T('{n} aus dem Album entfernt', { n: plural(n, 'Foto', 'Fotos') }));
+}
+
+// ---------------------------------------------------------------- People (Recognize): rename, merge
+const faceDav = (name) => `${DAV}/recognize/${encodeURIComponent(UID)}/faces/${encodeURIComponent(name)}`;
+const personKey = p => String(p.name || p.cluster_id);
+// Recognize's DAV endpoint needs a short-lived API key, which Memories hands out
+let recKey = null;
+async function recApi(url, opts = {}) {
+  if (!recKey || Date.now() - recKey.t > 5 * 60e3) recKey = { k: (await getJSON(`${API}/recognize/api-key`)).apiKey, t: Date.now() };
+  return api(url, { ...opts, headers: { ...(opts.headers || {}), 'X-Recognize-Api-Key': recKey.k } });
+}
+const personLabel = p => p.name || T('Unbenannte Person');
+const personImg = p => `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`;
+const peopleChanged = () => { App.collectionsDirty = true; if (App.search) { App.search.data = null; if (App.cur === 'search') App.search.show(); } };
+async function davList(url) {
+  const r = await recApi(url, { method: 'PROPFIND', headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>' });
+  const xml = new DOMParser().parseFromString(await r.text(), 'application/xml');
+  const hrefs = [...xml.getElementsByTagNameNS('DAV:', 'href')].map(e => e.textContent.replace(/\/$/, ''));
+  return hrefs.slice(1).map(x => decodeURIComponent(x.split('/').pop()));
+}
+function personMenu(p, entry) {
+  sheet({ title: personLabel(p), actions: [
+    { label: p.name ? T('Umbenennen') : T('Namen hinzufügen'), icon: 'user', onClick: () => renamePerson(p, entry) },
+    { label: T('Mit anderer Person zusammenführen'), icon: 'merge', onClick: () => mergePerson(p, entry) },
+  ] });
+}
+function renamePerson(p, entry) {
+  const inp = h('input', { class: 'txt', value: p.name || '', placeholder: T('Name'), enterkeyhint: 'done', autocapitalize: 'words' });
+  const go = async () => {
+    const n = inp.value.trim(); if (!n || n === p.name) { s.close(); return; }
+    s.close();
+    const other = (await getJSON(`${API}/clusters/recognize`).catch(() => [])).find(x => x.name === n && x.cluster_id !== p.cluster_id);
+    if (other) { // a person with this name exists already: that is a merge
+      if (await confirmSheet(T('„{name}“ gibt es schon', { name: n }), T('Sollen die beiden Personen zusammengeführt werden?'), T('Zusammenführen'), false)) doMerge(p, other, entry);
+      return;
+    }
+    try {
+      await recApi(faceDav(personKey(p)), { method: 'MOVE', headers: { Destination: location.origin + faceDav(n) } });
+      p.name = n; if (entry) entry.titleEl.textContent = n;
+      peopleChanged(); toast(T('Person umbenannt'));
+    } catch (e) { toast(T('Umbenennen fehlgeschlagen')); }
+  };
+  const s = sheet({ title: p.name ? T('Person umbenennen') : T('Namen hinzufügen'), content: inp, actions: [{ label: T('Speichern'), icon: 'check', primary: true, keep: true, onClick: go }, { label: T('Abbrechen') }] });
+  inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  setTimeout(() => { inp.focus(); inp.select(); }, 300);
+}
+async function mergePerson(p, entry) {
+  const list = (await getJSON(`${API}/clusters/recognize`).catch(() => [])).filter(x => x.cluster_id !== p.cluster_id).sort((a, b) => (!!b.name - !!a.name) || b.count - a.count);
+  const inp = h('input', { class: 'txt', type: 'search', placeholder: T('Person suchen'), autocomplete: 'off' });
+  const grid = h('div', { class: 'pgrid' });
+  const render = () => {
+    const q = inp.value.trim().toLowerCase(); grid.textContent = '';
+    for (const x of list.filter(x => !q || (x.name || '').toLowerCase().includes(q)).slice(0, 60))
+      grid.append(h('button', { class: 'person', onclick: async () => {
+        s.close();
+        if (await confirmSheet(T('Personen zusammenführen?'), T('Alle Fotos von „{a}“ werden „{b}“ zugeordnet.', { a: personLabel(p), b: personLabel(x) }), T('Zusammenführen'), false)) doMerge(p, x, entry);
+      } }, h('img', { src: personImg(x), loading: 'lazy', alt: '' }), h('div', null, x.name || h('small', null, plural(x.count, 'Foto', 'Fotos')))));
+  };
+  inp.oninput = render; render();
+  const s = sheet({ title: T('Zusammenführen mit …'), content: h('div', null, inp, grid), actions: [{ label: T('Abbrechen') }] });
+}
+async function doMerge(src, dst, entry) {
+  let files;
+  try { files = await davList(faceDav(personKey(src))); } catch (e) { toast(T('Zusammenführen fehlgeschlagen')); return; }
+  const bar = App.progress(true); let done = 0, failed = 0, i = 0;
+  const worker = async () => {
+    while (i < files.length) {
+      const f = files[i++];
+      try { await recApi(faceDav(personKey(src)) + '/' + encodeURIComponent(f), { method: 'MOVE', headers: { Destination: location.origin + faceDav(personKey(dst)) + '/' + encodeURIComponent(f) } }); done++; }
+      catch (e) { failed++; }
+      bar((done + failed) / files.length);
+    }
+  };
+  await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
+  App.progress(false); peopleChanged();
+  toast(failed ? T('{done} zusammengeführt, {failed} fehlgeschlagen', { done, failed }) : T('Personen zusammengeführt'));
+  if (entry) { App.pop(); setTimeout(() => App.openCluster(personLabel(dst), `recognize=${encodeURIComponent(UID + '/' + dst.cluster_id)}`, '', { person: dst }), 340); }
 }
 
 // ---------------------------------------------------------------- Papierkorb (restore or delete for good)
@@ -1288,12 +1366,14 @@ const App = {
   },
   /** push a full-screen timeline (album, person, place, favorites, …) */
   openCluster(title, query, sub, opts = {}) {
+    const entry = {};
     const view = h('div', { class: 'view push enter' });
     const sc = h('div', { class: 'scroller' });
     const subEl = h('div', { class: 'sub' }, sub || '');
     const titleEl = h('h1', null, title);
     const topbar = h('div', { class: 'topbar', style: 'padding-left:calc(4px + var(--sal))' }, h('button', { class: 'iconbtn', onclick: () => this.pop() }, icon('back')), h('div', { class: 'ttl' }, titleEl, subEl),
-      opts.album ? h('button', { class: 'iconbtn', onclick: () => albumMenu(opts.album, titleEl) }, icon('more')) : null);
+      opts.album ? h('button', { class: 'iconbtn', onclick: () => albumMenu(opts.album, titleEl) }, icon('more')) : null,
+      opts.person ? h('button', { class: 'iconbtn', onclick: () => personMenu(opts.person, entry) }, icon('more')) : null);
     view.append(sc, topbar);
     sc.append(h('div', { class: 'pad-top', style: 'height:calc(var(--topbar-h) + var(--sat) + 6px)' }));
     const tl = new Timeline(sc, query, { emptyText: T('Keine Fotos'), onCount: n => { subEl.textContent = plural(n, 'Element', 'Elemente'); }, onSelect: (n, on) => this.onSelect(n, on), fsBottom: 20 });
@@ -1301,7 +1381,7 @@ const App = {
     $('#app').insertBefore(view, this.tabbar);
     this.tabbar.classList.add('hide');
     requestAnimationFrame(() => requestAnimationFrame(() => view.classList.remove('enter')));
-    const entry = { view, tl, topbar, album: opts.album };
+    Object.assign(entry, { view, tl, topbar, titleEl, album: opts.album });
     this.stack.push(entry);
     this.edgeSwipe(view, () => this.pop());
     tl.load().catch(e => toast(T('Laden fehlgeschlagen: ') + e.message));
@@ -1367,7 +1447,7 @@ class Collections {
     if (pp.length) {
       pp.sort((a, b) => (!!b.name - !!a.name) || b.count - a.count);
       const row = h('div', { class: 'hrow' });
-      for (const p of pp.slice(0, 40)) row.append(h('button', { class: 'person', onclick: () => App.openCluster(p.name || T('Person'), `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`) },
+      for (const p of pp.slice(0, 40)) row.append(h('button', { class: 'person', onclick: () => App.openCluster(personLabel(p), `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`, '', { person: p }) },
         h('img', { src: `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name || '')));
       people.append(h('h2', null, T('Personen')), row);
     }
@@ -1386,11 +1466,15 @@ class Collections {
     albums.append(h('h2', null, T('Alben'), h('button', { onclick: () => newAlbumSheet() }, T('+ Neu'))), al.length ? grid : h('p', { class: 'empty', style: 'padding:20px' }, T('Noch keine Alben')));
     if (tg.length) {
       tg.sort((a, b) => b.count - a.count);
-      things.append(h('h2', null, T('Dinge')), h('div', { class: 'chips' }, tg.slice(0, 24).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name))));
+      things.append(h('h2', null, T('Dinge')), h('div', { class: 'chips' }, localizeTags(tg).slice(0, 24).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name))));
     }
-    this.data = { pp, pl, al, tg };
+    this.data = { pp, pl, al, tg: localizeTags(tg) };
   }
 }
+
+// Recognize names its tags in English; show them in German and match both languages in search
+const TAG_DE = {"Aircraft": "Flugzeug", "Airport": "Flughafen", "Alligator": "Alligator", "Alpine": "Alpin", "Animal": "Tier", "Ape": "Affe", "Architecture": "Architektur", "Backpack": "Rucksack", "Bag": "Tasche", "Bakery": "Bäckerei", "Barbecue": "Grillen", "Basket": "Korb", "Beach": "Strand", "Bench": "Bank", "Beverage": "Getränk", "Bicycle": "Fahrrad", "Bird": "Vogel", "Boat": "Boot", "Book": "Buch", "Bottle": "Flasche", "Bowl": "Schüssel", "Bridge": "Brücke", "Building": "Gebäude", "Bus": "Bus", "Butcher": "Metzgerei", "Butterfly": "Schmetterling", "Cake": "Kuchen", "Camera": "Kamera", "Camper": "Wohnmobil", "Camping": "Camping", "Candle": "Kerze", "Car": "Auto", "Castle": "Burg", "Cat": "Katze", "Chair": "Stuhl", "Child": "Kind", "Christmas": "Weihnachten", "Church": "Kirche", "City": "Stadt", "Clock": "Uhr", "Coffee": "Kaffee", "Comic": "Comic", "Computer": "Computer", "Cooking": "Kochen", "Couch": "Sofa", "Cow": "Kuh", "Crab": "Krabbe", "Crocodile": "Krokodil", "Cup": "Tasse", "Desert": "Wüste", "Dessert": "Nachtisch", "Dining": "Essen", "Display": "Bildschirm", "Document": "Dokument", "Dog": "Hund", "Dome": "Kuppel", "Drinks": "Getränke", "Electronics": "Elektronik", "Elephant": "Elefant", "Farm": "Bauernhof", "Fashion": "Mode", "Field": "Feld", "Fish": "Fisch", "Flower": "Blume", "Flowers": "Blumen", "Food": "Essen", "Forest": "Wald", "Frog": "Frosch", "Fruit": "Obst", "Furniture": "Möbel", "Garden": "Garten", "Gas station": "Tankstelle", "Grasshopper": "Heuschrecke", "Helmet": "Helm", "Historic": "Historisch", "Horse": "Pferd", "Ice cream": "Eis", "Indoor": "Innen", "Info": "Info", "Insect": "Insekt", "Instrument": "Instrument", "Kitchen": "Küche", "Lake": "See", "Lakeside": "Seeufer", "Landscape": "Landschaft", "Lemur": "Lemur", "Library": "Bibliothek", "Living": "Wohnen", "Lizard": "Eidechse", "Lobster": "Hummer", "Meat": "Fleisch", "Moment": "Moment", "Monitor": "Monitor", "Monkey": "Affe", "Monument": "Denkmal", "Motorcycle": "Motorrad", "Mountain": "Berg", "Mountains": "Berge", "Music": "Musik", "Nature": "Natur", "Office": "Büro", "Outdoor": "Draußen", "Owl": "Eule", "Park": "Park", "Pasta": "Nudeln", "Patio": "Terrasse", "People": "Menschen", "Photography": "Fotografie", "Pizza": "Pizza", "Plant": "Pflanze", "Plate": "Teller", "Portrait": "Porträt", "Public transport": "Öffentlicher Verkehr", "Puma": "Puma", "Pumpkin": "Kürbis", "Puzzle": "Puzzle", "Rabbit": "Hase", "Radio telescope": "Radioteleskop", "Reptile": "Reptil", "River": "Fluss", "Rocks": "Felsen", "Salamander": "Salamander", "Sand": "Sand", "Scooter": "Roller", "Screen": "Bildschirm", "Sea": "Meer", "Seashore": "Küste", "Shelter": "Hütte", "Ship": "Schiff", "Shoe": "Schuh", "Shop": "Laden", "Sign": "Schild", "Sky": "Himmel", "Snow": "Schnee", "Soup": "Suppe", "Spider": "Spinne", "Spoon": "Löffel", "Sports": "Sport", "Stage": "Bühne", "Stairs": "Treppe", "Store": "Geschäft", "Street": "Straße", "Sunset": "Sonnenuntergang", "Theme park": "Freizeitpark", "Tower": "Turm", "Toy": "Spielzeug", "Traffic": "Verkehr", "Train": "Zug", "Tree": "Baum", "Truck": "Lastwagen", "Turtle": "Schildkröte", "Umbrella": "Regenschirm", "Vase": "Vase", "Vegetables": "Gemüse", "Vehicle": "Fahrzeug", "Wall": "Mauer", "Water": "Wasser", "Weapon": "Waffe", "Whale": "Wal", "Wildlife": "Wildtiere", "Wine": "Wein", "Winter": "Winter", "Wood": "Holz", "Wool": "Wolle", "landmark": "Sehenswürdigkeit", "New Town Hall": "Neues Rathaus", "Old Town Square": "Altstädter Ring", "Mozart's Birthplace": "Mozarts Geburtshaus", "Church of Our Lady before Týn": "Teynkirche"};
+const localizeTags = tg => tg.map(t => ({ ...t, alt: t.name, name: LANG === 'de' ? (TAG_DE[t.name] || t.name) : t.name, alt2: TAG_DE[t.name] || '' }));
 
 // ---------------------------------------------------------------- Suche
 const MONTHS = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
@@ -1407,7 +1491,7 @@ class Search {
     if (!this.data) {
       const cl = b => getJSON(`${API}/clusters/${b}`).catch(() => []);
       const [pp, pl, al, tg] = await Promise.all([cl('recognize'), cl('places'), loadAlbums(), cl('tags')]);
-      this.data = { pp, pl, al, tg };
+      this.data = { pp, pl, al, tg: localizeTags(tg) };
     }
     this.update();
   }
@@ -1416,7 +1500,7 @@ class Search {
     if (!d) return;
     if (!q) { // suggestions
       const named = d.pp.slice().sort((a, b) => (!!b.name - !!a.name) || b.count - a.count);
-      if (named.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Personen')), h('div', { class: 'hrow' }, named.slice(0, 40).map(p => h('button', { class: 'person', onclick: () => App.openCluster(p.name || T('Person'), `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`) }, h('img', { src: `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name || ''))))));
+      if (named.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Personen')), h('div', { class: 'hrow' }, named.slice(0, 40).map(p => h('button', { class: 'person', onclick: () => App.openCluster(personLabel(p), `recognize=${encodeURIComponent(UID + '/' + p.cluster_id)}`, '', { person: p }) }, h('img', { src: `${API}/clusters/recognize/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name || ''))))));
       if (d.pl.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Orte')), h('div', { class: 'hrow' }, d.pl.slice().sort((a, b) => b.count - a.count).slice(0, 40).map(p => h('button', { class: 'place', onclick: () => App.openCluster(p.name, `places=${encodeURIComponent(p.cluster_id)}`) }, h('img', { src: `${API}/clusters/places/preview?name=${encodeURIComponent(p.cluster_id)}`, loading: 'lazy', alt: '' }), h('div', null, p.name))))));
       if (d.tg.length) res.append(h('div', { class: 'sec' }, h('h2', null, T('Dinge')), h('div', { class: 'chips' }, d.tg.slice().sort((a, b) => b.count - a.count).slice(0, 30).map(t => h('button', { class: 'chip', onclick: () => App.openCluster(t.name, `tags=${encodeURIComponent(t.cluster_id)}`) }, t.name)))));
       const years = [...new Set(App.main.days.map(x => dayDate(x.dayid).getUTCFullYear()))];
@@ -1429,8 +1513,8 @@ class Search {
       const mi = m[1] ? [MONTHS, MONTHS_EN].map(L => L.findIndex(x => x.startsWith(m[1]))).find(i => i >= 0) ?? -1 : -1, y = m[2] ? +m[2] : null;
       if (y && y > 1900 && y < 2100) { const last = mi >= 0 ? new Date(Date.UTC(y, mi + 1, 0)) : new Date(Date.UTC(y, 11, 31)); hits.push(h('button', { class: 'row', onclick: () => this.jump(Math.floor(last / 864e5)) }, h('div', { class: 'ph' }, icon('cal')), h('div', null, h('b', null, mi >= 0 ? F.month.format(last) : String(y)), h('small', null, T('Zur Zeitleiste springen'))))); }
     }
-    const add = (list, type, img, open, sub) => { for (const x of list) if ((x.name || '').toLowerCase().includes(q)) hits.push(h('button', { class: 'row' + (type === T('Person') ? ' round' : '') , onclick: () => open(x) }, h('img', { src: img(x), loading: 'lazy', alt: '' }), h('div', null, h('b', null, x.name), h('small', null, type + ' · ' + plural(x.count, 'Element', 'Elemente') + (sub ? sub(x) : ''))))); };
-    add(d.pp, T('Person'), x => `${API}/clusters/recognize/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `recognize=${encodeURIComponent(UID + '/' + x.cluster_id)}`));
+    const add = (list, type, img, open, sub) => { for (const x of list) if ([x.name, x.alt, x.alt2].some(n => (n || '').toLowerCase().includes(q))) hits.push(h('button', { class: 'row' + (type === T('Person') ? ' round' : '') , onclick: () => open(x) }, h('img', { src: img(x), loading: 'lazy', alt: '' }), h('div', null, h('b', null, x.name), h('small', null, type + ' · ' + plural(x.count, 'Element', 'Elemente') + (sub ? sub(x) : ''))))); };
+    add(d.pp, T('Person'), x => `${API}/clusters/recognize/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(personLabel(x), `recognize=${encodeURIComponent(UID + '/' + x.cluster_id)}`, '', { person: x }));
     add(d.pl, T('Ort'), x => `${API}/clusters/places/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `places=${encodeURIComponent(x.cluster_id)}`));
     add(d.al, T('Album'), x => `${API}/clusters/albums/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `albums=${encodeURIComponent(x.cluster_id)}`));
     add(d.tg, T('Ding'), x => `${API}/clusters/tags/preview?name=${encodeURIComponent(x.cluster_id)}`, x => App.openCluster(x.name, `tags=${encodeURIComponent(x.cluster_id)}`));

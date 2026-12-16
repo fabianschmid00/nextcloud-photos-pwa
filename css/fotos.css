@@ -259,3 +259,8 @@ svg.i.fill { fill: currentColor; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .progress { position: absolute; left: 0; right: 0; top: calc(var(--sat) + var(--topbar-h)); height: 3px; z-index: 21; background: transparent; }
 .progress i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 14px 10px; margin: 14px 0 6px; max-height: 46vh; overflow-y: auto; }
+.pgrid .person { width: auto; }
+.pgrid .person img { width: 68px; height: 68px; margin: 0 auto 6px; }
+.pgrid small { color: var(--text2); font-weight: 400; }

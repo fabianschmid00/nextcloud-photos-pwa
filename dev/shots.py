@@ -103,6 +103,21 @@ with sync_playwright() as p:
              pg.locator(".tab").nth(1).click(); time.sleep(1.2); shot("f_en_coll")
              pg.locator(".tab").nth(0).click(); time.sleep(.5); pg.locator(".avatar").click(); time.sleep(.6); shot("f_en_account"); pg.mouse.click(200, 100); time.sleep(.4)
              pg.evaluate("localStorage.removeItem('fpLang')"); pg.reload(); time.sleep(3)
+         elif s == "people":
+             pg.locator(".tab").nth(2).click(); time.sleep(2)
+             pg.locator(".person").first.click(); time.sleep(2)
+             pg.locator(".push .topbar .iconbtn").last.click(); time.sleep(.6); shot("f_person_menu")
+             pg.locator(".sheet .act").first.click(); time.sleep(.6)
+             pg.locator(".sheet input.txt").fill("Anna C"); shot("f_person_rename"); pg.locator(".sheet .act.primary").click(); time.sleep(2); shot("f_person_renamed")
+             print("TITLE", pg.locator(".push .topbar h1").last.inner_text())
+             pg.locator(".push .topbar .iconbtn").first.click(); time.sleep(.8)
+             pg.locator(".searchbox input").fill("a"); pg.locator(".searchbox input").fill(""); time.sleep(1.5)
+             pg.locator(".person").nth(1).click(); time.sleep(2)
+             pg.locator(".push .topbar .iconbtn").last.click(); time.sleep(.6)
+             pg.locator(".sheet .act").nth(1).click(); time.sleep(1.5); shot("f_person_merge")
+             pg.locator(".sheet .pgrid .person").first.click(); time.sleep(.8); shot("f_person_merge_confirm")
+             pg.locator(".sheet .act.primary").click(); time.sleep(4); shot("f_person_merged")
+             print("TITLE", pg.locator(".push .topbar h1").last.inner_text(), pg.locator(".push .topbar .sub").last.inner_text())
          elif s == "account":
              pg.locator(".avatar").click(); time.sleep(.6); shot("f_account"); pg.locator(".sheet-bg").click(); time.sleep(.4)
     finally:

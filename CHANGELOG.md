@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+- People: add or change names, merge two people (Recognize)
+- Things found by Recognize are shown in German and can be searched in German and English
+
 ## 1.4.0
 - Ready for the Nextcloud app store: entry in the Nextcloud app menu, store metadata and screenshots, release workflow
 - Shows a notice instead of a broken page when Memories is not enabled
