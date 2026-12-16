@@ -23,6 +23,7 @@ CLIP scores are relative: good matches are often only a few hundredths above poo
    ```sh
    python3 -m venv /opt/lens/venv
    /opt/lens/venv/bin/pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+   # torch and torchvision must be a matching pair from the CPU index, e.g. torch==2.14.* torchvision==0.29.2
    ```
 3. Environment (e.g. `/etc/lens/lens.env`):
    ```
