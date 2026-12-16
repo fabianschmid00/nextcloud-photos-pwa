@@ -1382,7 +1382,7 @@ async function showSimilar(title, req, thumb) {
   } catch (e) { App.progress(false); toast(T('Suche fehlgeschlagen')); return; }
   App.progress(false);
   if (!hits.length) { toast(T('Keine ähnlichen Fotos gefunden')); return; }
-  const entry = App.openCluster(title, 'similar', plural(hits.length, 'Foto', 'Fotos'), { loader: async () => hitsToDays(hits) });
+  const entry = App.openCluster(title, 'similar', plural(hits.length, 'Foto', 'Fotos'), { loader: () => hitsToDaysFull(hits) });
   if (thumb) entry.titleEl.parentNode.before(h('img', { class: 'qthumb', src: thumb, alt: '' }));
 }
 const similarTo = p => showSimilar(T('Ähnliche Fotos'), () => api(`${OWN}/similar/${p.fileid}?limit=300`, { allow: [404, 503] }), preview(p, 256));
@@ -1760,8 +1760,22 @@ const saveCats = () => { try { localStorage.setItem('fpCats2', JSON.stringify(ca
 const openCategory = async c => {
   const hits = await lensSearch(c.q, 500);
   if (!hits) { toast(T('Die Bildsuche ist gerade nicht verfügbar')); return; }
-  App.openCluster(c.name, 'lens', '', { loader: async () => hitsToDays(hits) });
+  App.openCluster(c.name, 'lens', '', { loader: () => hitsToDaysFull(hits) });
 };
+/** like hitsToDays, but with Memories' own photo records (favorite star, video, live photo, file name) */
+async function hitsToDaysFull(hits) {
+  const days = hitsToDays(hits);
+  try {
+    const want = new Set(hits.map(x => x.fileid)), full = new Map();
+    const ids = days.map(d => d.dayid);
+    for (let i = 0; i < ids.length; i += 40) {
+      const list = await getJSON(`${API}/days/${ids.slice(i, i + 40).join(',')}`);
+      for (const p of list) if (want.has(p.fileid)) full.set(p.fileid, p);
+    }
+    for (const d of days) d.detail = d.detail.map(p => full.get(p.fileid) || p);
+  } catch (e) { /* keep the basic records */ }
+  return days;
+}
 const hitsToDays = hits => {
   const m = new Map();
   for (const x of hits) {
@@ -2056,7 +2070,7 @@ class Search {
       if (!nOther) res.querySelector('.empty')?.remove();
       const title = T('„{q}“', { q: this.inp.value.trim() });
       const open = (fileid) => {
-        const entry = App.openCluster(title, 'lens', '', { loader: async () => hitsToDays(hits) });
+        const entry = App.openCluster(title, 'lens', '', { loader: () => hitsToDaysFull(hits) });
         if (fileid) entry.tl.loadedP.then(() => { for (const d of entry.tl.days) { const p = d.photos?.find(x => x.fileid === fileid); if (p) { App.openViewer(entry.tl, p); break; } } });
       };
       sec.replaceChildren(h('h2', null, T('Fotos'), hits.length > 6 ? h('button', { onclick: () => open() }, T('Alle {n}', { n: hits.length })) : null),

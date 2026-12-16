@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.1
+- Photos opened from search results, topics and "Similar photos" show the right favorite star (and live photo/video info)
+
 ## 1.8.0
 - Search: "Things" are now topics found by the photo search (beach, mountains, food, sunsets, documents, …) instead of Recognize's object tags
 - Faster: thumbnails are fetched in batches of up to 40 per request; only rows near the screen load; nothing loads while flinging; at most 2 day requests at a time, nearest first
