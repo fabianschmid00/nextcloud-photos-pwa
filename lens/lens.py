@@ -156,6 +156,9 @@ def fetch(item):
         if r.status_code == 404:
             delete(fileid)
             return
+        if r.status_code in (502, 503, 504):  # maintenance mode during an update, or overloaded: try again later
+            threading.Timer(30, enqueue, (fileid, parent_id)).start()
+            return
         r.raise_for_status()
         meta = json.loads(base64.b64decode(r.headers.get("X-Memories-Metadata", "") or "e30=") or "{}")
         im = Image.open(io.BytesIO(r.content))
