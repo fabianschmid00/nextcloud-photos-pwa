@@ -151,8 +151,9 @@ function sheet({ title, text, actions = [], content, onClose }) {
   return { close, el };
 }
 const confirmSheet = (title, text, label, danger = true) => new Promise(res => {
+  // the confirm button sets the result before closing (sheet() closes before onClick otherwise, which resolved false)
   let v = false;
-  sheet({ title, text, onClose: () => res(v), actions: [{ label, danger, primary: !danger, icon: danger ? 'trash' : 'check', onClick: () => { v = true; } }, { label: 'Abbrechen' }] });
+  const s = sheet({ title, text, onClose: () => res(v), actions: [{ label, danger, primary: !danger, icon: danger ? 'trash' : 'check', keep: true, onClick: () => { v = true; s.close(); } }, { label: 'Abbrechen' }] });
 });
 
 // ---------------------------------------------------------------- actions on photos

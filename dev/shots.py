@@ -77,6 +77,11 @@ with sync_playwright() as p:
              if pg.locator(".push .cell").count():
                  pg.locator(".push .cell").first.click(); time.sleep(.4); shot("f_trash_sel")
                  pg.locator(".push .selbar button").first.click(); time.sleep(2.5); shot("f_trash_restored")
+             if pg.locator(".push .cell").count():
+                 n0 = pg.locator(".push .cell").count(); pg.locator(".push .cell").first.click(); time.sleep(.3)
+                 pg.locator(".push .selbar button.danger").click(); time.sleep(.6); shot("f_trash_confirm")
+                 pg.locator(".sheet .act.danger").click(); time.sleep(2.5); shot("f_trash_deleted")
+                 print("TRASH DELETE", n0, "->", pg.locator(".push .cell").count())
              pg.locator(".push .topbar .iconbtn").first.click(); time.sleep(.6); pg.locator(".tab").nth(0).click(); time.sleep(.5)
          elif s == "albummenu":
              pg.locator(".tab").nth(1).click(); time.sleep(1.2); pg.locator(".album").first.click(); time.sleep(2)
