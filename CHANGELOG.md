@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+- Search uses SigLIP 2 (better, also in German): results are cut by a real match probability, so a search for something that isn't in the library shows nothing instead of the "closest" photos
+- Faces: the app can be Recognize's face detector (TaskProcessing provider "recognize:image:facerecognition") backed by the Lens service's InsightFace (buffalo_l), which finds and tells apart far more faces than Recognize's own model
+- Deleting shows a progress bar and a running count, removes photos from the view as they go and deletes 4 at a time
+- Lens: optional low-memory loading of the model from a local bf16 file (LENS_WEIGHTS) for small servers
+
 ## 1.8.1
 - Photos opened from search results, topics and "Similar photos" show the right favorite star (and live photo/video info)
 

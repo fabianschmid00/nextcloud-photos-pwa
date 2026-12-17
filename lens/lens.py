@@ -44,13 +44,31 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 torch.set_num_threads(max(1, os.cpu_count() or 1))
-model, _, preprocess = open_clip.create_model_and_transforms(MODEL, pretrained=PRETRAINED, device=dev)
+WEIGHTS = os.environ.get("LENS_WEIGHTS")  # optional local bf16 state dict: low memory (small servers)
+if WEIGHTS and dev == "cpu":
+    # Load straight into place (no second fp32 copy while loading). The text tower runs in fp32 (searches
+    # must be fast: bf16 matmuls are slow on most CPUs), its big token table and the image tower stay bf16
+    # (image vectors are made in the background, only for new photos).
+    with torch.device("meta"):
+        model = open_clip.create_model(MODEL, pretrained=None, device="meta")
+    model.load_state_dict(torch.load(WEIGHTS, mmap=True, weights_only=True), assign=True)
+    for name, part in model.text.named_children():  # one part at a time, the token table stays bf16
+        if name != "token_embedding":
+            part.float()
+    for name, prm in model.text.named_parameters(recurse=False):
+        prm.data = prm.data.float()
+    _pc = open_clip.get_pretrained_cfg(MODEL, PRETRAINED)
+    preprocess = open_clip.image_transform(model.visual.image_size, is_train=False, mean=_pc.get("mean"), std=_pc.get("std"),
+                                           interpolation=_pc.get("interpolation"), resize_mode=_pc.get("resize_mode"))
+else:
+    model, _, preprocess = open_clip.create_model_and_transforms(MODEL, pretrained=PRETRAINED, device=dev)
 model.eval()
+VDT = next(model.visual.parameters()).dtype  # images must come in the image tower's dtype
 LOGIT_SCALE = float(model.logit_scale.exp()) if hasattr(model, "logit_scale") else 100.0
 # SigLIP models are trained with a sigmoid, so sigmoid(scale * cos + bias) is a real "does this text match" probability:
 # results can be cut at an absolute level instead of "close to the best hit" (absent things then give no results).
 LOGIT_BIAS = float(model.logit_bias) if getattr(model, "logit_bias", None) is not None else None
-TEXT_MIN = float(os.environ.get("LENS_TEXT_MIN", "0.001"))  # min. match probability for text search (SigLIP)
+TEXT_MIN = float(os.environ.get("LENS_TEXT_MIN", "0.01"))  # min. match probability for text search (SigLIP)
 TEXT_FALLBACK = 12  # nothing above TEXT_MIN: show the best few anyway
 tokenizer = open_clip.get_tokenizer(MODEL)
 http = requests.Session()
@@ -186,7 +204,7 @@ class Index:
         """Photos that look like an uploaded image (camera shot, screenshot, any picture)."""
         im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
         with torch.no_grad():
-            q = model.encode_image(preprocess(im).unsqueeze(0).to(dev))
+            q = model.encode_image(preprocess(im).unsqueeze(0).to(dev, VDT)).float()
             q = torch.nn.functional.normalize(q, dim=-1)[0].float().cpu().numpy()
         return self.close(self.nearest(q, folders, limit))
 
@@ -290,7 +308,7 @@ def embedder():
             except queue.Empty:
                 pass
         with torch.no_grad():
-            v = model.encode_image(torch.stack([b[1] for b in batch]).to(dev))
+            v = model.encode_image(torch.stack([b[1] for b in batch]).to(dev, VDT)).float()
             v = torch.nn.functional.normalize(v, dim=-1).half().cpu().numpy()
         with dblock:
             db.executemany("insert or replace into photos values (?,?,?,?,?,?,?,?,?)", [
