@@ -356,7 +356,15 @@ def detect_faces(im):
              "score": round(float(f.det_score), 4), "vector": [round(float(v), 6) for v in f.normed_embedding]} for f in found]
 
 
+FACE_MIN = float(os.environ.get("LENS_FACE_MIN", "0.6"))  # detector score; below it mostly food, patterns, backs of heads
+
+
 def faces_for(fileid):
+    faces = _faces_for(fileid)
+    return None if faces is None else [f for f in faces if f["score"] >= FACE_MIN]
+
+
+def _faces_for(fileid):
     with dblock:
         row = db.execute("select faces from faces where fileid=?", (fileid,)).fetchone()
     if row:

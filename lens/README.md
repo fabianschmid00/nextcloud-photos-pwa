@@ -12,7 +12,7 @@ A small service that implements the Memories "Lens" protocol. Memories forwards 
 
 ## Faces for Recognize
 
-`POST /v1/faces` (`{fileids}`) returns faces per photo in Recognize's format (relative box, score, 512-number vector) from InsightFace `buffalo_l` (SCRFD detector + ArcFace). The Fotos app registers a TaskProcessing provider for Recognize's `recognize:image:facerecognition` task that calls it, so Recognize keeps clustering, naming and merging but gets far better detections and vectors. Enable with `occ config:app:set recognize taskprocessing.enabled --value=true`, then `occ recognize:reset-faces` and `occ recognize:recrawl`. Models are looked up under `LENS_FACE_MODELS` (default `~/.insightface`, containing `models/buffalo_l`). Note the `buffalo_l` models are licensed for non-commercial use only.
+`POST /v1/faces` (`{fileids}`) returns faces per photo in Recognize's format (relative box, score, 512-number vector) from InsightFace `buffalo_l` (SCRFD detector + ArcFace). The Fotos app registers a TaskProcessing provider for Recognize's `recognize:image:facerecognition` task that calls it, so Recognize keeps clustering, naming and merging but gets far better detections and vectors. Enable with `occ config:app:set recognize taskprocessing.enabled --value=true`, then `occ recognize:reset-faces` and `occ recognize:recrawl`. Faces with a detector score below `LENS_FACE_MIN` (default 0.6) are left out: below it they were mostly food, patterns and backs of heads, which Recognize would group into a junk "person". Models are looked up under `LENS_FACE_MODELS` (default `~/.insightface`, containing `models/buffalo_l`). Note the `buffalo_l` models are licensed for non-commercial use only.
 
 ## Search by picture
 
