@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.2
+- "Add to album" also offers albums others share with you, so both people can add photos to a shared album (like Google Photos' shared albums)
+
 ## 1.9.1
 - Naming a person with a name that already exists in another spelling (upper/lower case, spaces) offers to merge them instead of failing silently; a refused rename now says why
 

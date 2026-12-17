@@ -263,13 +263,18 @@ async function createAlbum(name) {
   await loadAlbums(true);
 }
 async function addToAlbum(photos) {
-  const albums = (await loadAlbums()).filter(a => a.user === UID);
-  const pick = async (name) => {
+  // own albums first, then albums others share with me (collaborators may add their own photos, like in Google Photos)
+  const all = await loadAlbums(), albums = [...all.filter(a => a.user === UID), ...all.filter(a => a.user !== UID)];
+  const albumDav = a => a.user && a.user !== UID
+    ? `${DAV}/photos/${encodeURIComponent(UID)}/sharedalbums/${encodeURIComponent(`${a.name} (${a.user})`)}`
+    : `${DAV}/photos/${encodeURIComponent(UID)}/albums/${encodeURIComponent(a.name)}`;
+  const pick = async (album) => {
+    const a = typeof album === 'string' ? { name: album, user: UID } : album, name = a.name;
     let n = 0, skipped = 0, failed = 0;
     for (const p of photos) {
       try {
         const i = await info(p);
-        const r = await api(davPath(i.filename), { method: 'COPY', headers: { Destination: location.origin + `${DAV}/photos/${encodeURIComponent(UID)}/albums/${encodeURIComponent(name)}/${encodeURIComponent(i.basename)}` }, allow: [409, 412] });
+        const r = await api(davPath(i.filename), { method: 'COPY', headers: { Destination: location.origin + `${albumDav(a)}/${encodeURIComponent(i.basename)}` }, allow: [409, 412] });
         if (r.ok) n++; else skipped++; // already in the album (or a file with the same name is)
       } catch (e) { failed++; }
     }
@@ -283,7 +288,7 @@ async function addToAlbum(photos) {
   const content = h('div');
   const s = sheet({ title: T('Zu Album hinzufügen'), content });
   content.append(h('button', { class: 'act primary', onclick: () => { s.close(); newAlbumSheet(pick); } }, icon('plus'), T('Neues Album')));
-  for (const a of albums) content.append(h('button', { class: 'act', onclick: () => { s.close(); pick(a.name); } }, icon('album'), a.name));
+  for (const a of albums) content.append(h('button', { class: 'act', onclick: () => { s.close(); pick(a); } }, icon('album'), a.user !== UID ? `${a.name} · ${a.user_display || a.user}` : a.name));
 }
 function newAlbumSheet(after) {
   const inp = h('input', { class: 'txt', placeholder: T('Albumname'), enterkeyhint: 'done' });
