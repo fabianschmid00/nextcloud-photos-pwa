@@ -1332,12 +1332,12 @@ class Viewer {
     const z = 13, n = 2 ** z;
     const xt = (lon + 180) / 360 * n, yt = (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n;
     const box = h('a', { class: 'map', href: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`, target: '_blank', rel: 'noopener' });
-    const W = this.vw - 36, Hh = 160;
-    const fx = Math.floor(xt), fy = Math.floor(yt);
-    for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const left = W / 2 + (fx + dx - xt) * 256, top = Hh / 2 + (fy + dy - yt) * 256;
-      if (left > W || left < -256 || top > Hh || top < -256) continue;
-      box.append(h('img', { src: `https://tile.openstreetmap.org/${z}/${fx + dx}/${fy + dy}.png`, style: `left:${left}px;top:${top}px`, alt: '' }));
+    // tiles are placed relative to the box centre, so the pin is centred whatever width the sheet has
+    const Hh = 160, fx = Math.floor(xt), fy = Math.floor(yt), kx = Math.ceil(this.vw / 512) + 1;
+    for (let dx = -kx; dx <= kx; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const ox = (fx + dx - xt) * 256, oy = (fy + dy - yt) * 256;
+      if (oy > Hh / 2 || oy < -Hh / 2 - 256) continue;
+      box.append(h('img', { src: `https://tile.openstreetmap.org/${z}/${fx + dx}/${fy + dy}.png`, style: `left:calc(50% + ${ox}px);top:calc(50% + ${oy}px)`, alt: '', loading: 'lazy' }));
     }
     box.append(h('div', { class: 'pin' }), h('small', null, '© OpenStreetMap'));
     return box;

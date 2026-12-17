@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.3
+- The small map in a photo's details no longer spills out of its box, oversized and off-centre (the link box was inline, so its size and clipping were ignored).
+
 ## 1.9.2
 - "Add to album" also offers albums others share with you, so both people can add photos to a shared album (like Google Photos' shared albums)
 
