@@ -408,7 +408,9 @@ function renamePerson(p, entry) {
   const go = async () => {
     const n = inp.value.trim(); if (!n || n === p.name) { s.close(); return; }
     s.close();
-    const other = (await getJSON(`${API}/clusters/recognize`).catch(() => [])).find(x => x.name === n && x.cluster_id !== p.cluster_id);
+    // Recognize compares names like the database does: upper/lower case and trailing spaces don't count
+    const same = x => (x.name || '').trim().toLocaleLowerCase() === n.toLocaleLowerCase();
+    const other = (await getJSON(`${API}/clusters/recognize`).catch(() => [])).find(x => same(x) && x.cluster_id !== p.cluster_id);
     if (other) { // a person with this name exists already: that is a merge
       if (await confirmSheet(T('„{name}“ gibt es schon', { name: n }), T('Sollen die beiden Personen zusammengeführt werden?'), T('Zusammenführen'), false)) doMerge(p, other, entry);
       return;
@@ -417,7 +419,7 @@ function renamePerson(p, entry) {
       await recApi(faceDav(personKey(p)), { method: 'MOVE', headers: { Destination: location.origin + faceDav(n) } });
       p.name = n; if (entry) entry.titleEl.textContent = n;
       peopleChanged(); toast(T('Person umbenannt'));
-    } catch (e) { toast(T('Umbenennen fehlgeschlagen')); }
+    } catch (e) { toast(e.message === 'HTTP 403' ? T('„{name}“ gibt es schon', { name: n }) : T('Umbenennen fehlgeschlagen')); }
   };
   const s = sheet({ title: p.name ? T('Person umbenennen') : T('Namen hinzufügen'), content: inp, actions: [{ label: T('Speichern'), icon: 'check', primary: true, keep: true, onClick: go }, { label: T('Abbrechen') }] });
   inp.onkeydown = e => { if (e.key === 'Enter') go(); };

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.1
+- Naming a person with a name that already exists in another spelling (upper/lower case, spaces) offers to merge them instead of failing silently; a refused rename now says why
+
 ## 1.9.0
 - Search uses SigLIP 2 (better, also in German): results are cut by a real match probability, so a search for something that isn't in the library shows nothing instead of the "closest" photos
 - Faces: the app can be Recognize's face detector (TaskProcessing provider "recognize:image:facerecognition") backed by the Lens service's InsightFace (buffalo_l), which finds and tells apart far more faces than Recognize's own model
