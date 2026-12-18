@@ -210,7 +210,7 @@ class Index:
                 self.probs, self.probs_for = p.astype(np.float32), self.vecs
             scores = self.probs[:, k].copy()
             scores[scores < TOPIC_MIN] = -1
-        return self.rank(scores, folders, limit)
+            return self._rank(scores, folders, limit)  # same lock: the index can't be reloaded in between
 
     def search(self, text, folders, limit):
         if text.startswith("topic:") and text[6:] in TOPICS:
@@ -258,23 +258,22 @@ class Index:
         with self.lock:
             if not len(self.ids):
                 return []
-            scores = self.vecs @ q
-        return self.rank(scores, folders, limit)
+            return self._rank(self.vecs @ q, folders, limit)
 
-    def rank(self, scores, folders, limit):
-        with self.lock:
-            if not len(self.ids):
-                return []
-            if folders is not None:
-                scores = np.where(np.isin(self.parents, np.array(folders, dtype=np.int64)), scores, -1)
-            top = np.argsort(-scores)[:limit]
-            out = []
-            for i in top:
-                if scores[i] < 0:
-                    break
-                fid, _, w, h, etag, mime, epoch, dayid, _ = self.meta[i]
-                out.append({"fileid": fid, "score": round(float(scores[i]), 4), "w": w, "h": h, "etag": etag, "mimetype": mime, "epoch": epoch, "dayid": dayid})
-            return out
+    def _rank(self, scores, folders, limit):
+        """Best hits among the given folders only (call with self.lock held, scores for the current index)."""
+        if not len(self.ids):
+            return []
+        if folders is not None:
+            scores = np.where(np.isin(self.parents, np.array(folders, dtype=np.int64)), scores, -1)
+        top = np.argsort(-scores)[:limit]
+        out = []
+        for i in top:
+            if scores[i] < 0:
+                break
+            fid, _, w, h, etag, mime, epoch, dayid, _ = self.meta[i]
+            out.append({"fileid": fid, "score": round(float(scores[i]), 4), "w": w, "h": h, "etag": etag, "mimetype": mime, "epoch": epoch, "dayid": dayid})
+        return out
 
 index = Index()
 
