@@ -7,10 +7,9 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\JSONResponse;
+use OCA\FotoPwa\Service\LensClient;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
-use OCP\Http\Client\IClientService;
-use OCP\IConfig;
 use OCP\IRequest;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
@@ -19,8 +18,9 @@ use Psr\Log\LoggerInterface;
  * Search by picture ("photos that look like this one") through the Memories Lens service.
  *
  * Memories itself only forwards text searches, so the app talks to the Lens service directly,
- * using the service URL Memories is configured with. Every hit is checked against the
- * requesting user's own files before it is returned, so nobody sees photos they cannot open.
+ * using the service URL Memories is configured with. Like Memories' text search, each request carries
+ * the folders of the user's timeline, so Lens ranks and cuts only among the user's own photos (other
+ * users' photos never influence the result). Every hit is also checked against the user's files.
  */
 class SimilarController extends Controller {
     private const MAX_UPLOAD = 8_000_000;
@@ -28,8 +28,7 @@ class SimilarController extends Controller {
     public function __construct(
         IRequest $request,
         private IUserSession $session,
-        private IConfig $config,
-        private IClientService $clients,
+        private LensClient $lens,
         private IRootFolder $root,
         private LoggerInterface $logger,
     ) {
@@ -43,7 +42,7 @@ class SimilarController extends Controller {
         if (!$folder->getFirstNodeById($fileid) instanceof File) {
             return new JSONResponse(['message' => 'Not found'], Http::STATUS_NOT_FOUND);
         }
-        return $this->ask('/v1/similar', ['json' => ['fileid' => $fileid, 'limit' => $this->wanted($limit)]], $folder, $limit);
+        return $this->ask('/v1/similar', ['fileid' => $fileid], $folder, $limit);
     }
 
     /** Photos that look like an uploaded picture (sent as the request body, e.g. image/jpeg). */
@@ -54,13 +53,10 @@ class SimilarController extends Controller {
         if ($data === false || $data === '' || strlen($data) > self::MAX_UPLOAD) {
             return new JSONResponse(['message' => 'Send one picture up to 8 MB'], Http::STATUS_BAD_REQUEST);
         }
-        return $this->ask('/v1/search_image?limit=' . $this->wanted($limit), [
-            'body' => $data,
-            'headers' => ['Content-Type' => 'application/octet-stream'],
-        ], $this->userFolder(), $limit);
+        return $this->ask('/v1/search_image', ['image' => base64_encode($data)], $this->userFolder(), $limit);
     }
 
-    /** Ask for more than needed: hits the user cannot open are dropped afterwards. */
+    /** Ask for a few more than needed, for hits the user can no longer open (e.g. just deleted). */
     private function wanted(int $limit): int {
         return min(2000, max(1, $limit) * 3);
     }
@@ -69,15 +65,33 @@ class SimilarController extends Controller {
         return $this->root->getUserFolder($this->session->getUser()->getUID());
     }
 
-    private function ask(string $path, array $opts, \OCP\Files\Folder $folder, int $limit): JSONResponse {
-        $base = rtrim((string)$this->config->getSystemValueString('memories.lens.daemon_url', ''), '/');
-        if ($base === '') {
+    /**
+     * Folder ids of the user's timeline, the same scope Memories sends with a text search
+     * (timeline paths, subfolders and mounts, without .nomedia folders).
+     *
+     * @return int[]
+     */
+    private function timelineFolders(): array {
+        $root = new \OCA\Memories\Db\TimelineRoot();
+        \OCP\Server::get(\OCA\Memories\Db\FsManager::class)->populateRoot($root, true);
+        if ($root->isEmpty()) {
+            return [];
+        }
+        return \OCP\Server::get(\OCA\Memories\Db\LensFolders::class)->getFolderIds($root->getIds());
+    }
+
+    private function ask(string $path, array $body, \OCP\Files\Folder $folder, int $limit): JSONResponse {
+        if (!$this->lens->configured()) {
             return new JSONResponse(['message' => 'Lens service not configured'], Http::STATUS_SERVICE_UNAVAILABLE);
         }
         try {
-            $res = $this->clients->newClient()->post($base . $path, $opts + [
+            $folders = $this->timelineFolders();
+            if ($folders === []) {
+                return new JSONResponse([]);
+            }
+            $res = $this->lens->post($path, [
+                'json' => $body + ['folders' => $folders, 'limit' => $this->wanted($limit)],
                 'timeout' => 30,
-                'nextcloud' => ['allow_local_address' => true],
             ]);
             $hits = json_decode((string)$res->getBody(), true)['hits'] ?? [];
         } catch (\Throwable $e) {
