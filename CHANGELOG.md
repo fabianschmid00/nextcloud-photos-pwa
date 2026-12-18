@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+- Security: "Search with a photo" and "Similar photos" send the user's timeline folders to Lens, which ranks and cuts only among the user's own photos; before, other users' photos could change which of your photos came back
+- Security: the Lens service can require a shared token and serve HTTPS (see lens/README.md); the app sends the token from `memories.lens.daemon_url` (`https://lens:<token>@host:8790`) as a Bearer header, also for faces
+- Security: Lens refuses oversized pictures before decoding them (decompression bombs), limits request bodies and ignores forwarded client addresses
+- Security: thumbnails kept on the device belong to the logged-in account; other accounts' caches are deleted, also when the session ends. New "Log out" entry in the account menu, which clears them first
 ## 1.9.3
 - The small map in a photo's details no longer spills out of its box, oversized and off-centre (the link box was inline, so its size and clipping were ignored).
 
