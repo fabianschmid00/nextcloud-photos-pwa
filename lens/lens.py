@@ -11,9 +11,10 @@ A reconciliation loop walks Memories' catalog (POST /apps/memories/lens/scan) to
 
   lens.py serve   API + reconciliation + embedding (the normal mode)
   lens.py bulk    one full reconciliation pass, then exit (e.g. first run on a machine with a GPU)
-Config via environment: NC_URL, NC_CA + NC_TLS_NAME (LAN access with a pinned certificate), NC_USER, NC_PASS, LENS_DB, LENS_PORT, LENS_ALLOW (comma-separated client IPs).
+Config via environment: NC_URL, NC_CA + NC_TLS_NAME (LAN access with a pinned certificate), NC_USER, NC_PASS, LENS_DB, LENS_PORT, LENS_ALLOW (comma-separated client IPs),
+LENS_TOKEN (shared secret every caller must send), LENS_TLS_CERT + LENS_TLS_KEY (serve HTTPS).
 """
-import asyncio, base64, io, json, logging, os, queue, sqlite3, sys, threading, time
+import asyncio, base64, hmac, io, json, logging, os, queue, sqlite3, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -28,6 +29,31 @@ try:
 except ImportError:
     pass
 
+# Decompression bombs: Pillow refuses images above twice MAX_IMAGE_PIXELS when it reads the header (the library has
+# photos of up to ~110 MP, which open fine), and decode() refuses anything that would still be above DECODE_MAX
+# pixels after JPEG's reduced-size decoding, before a single pixel is decoded.
+Image.MAX_IMAGE_PIXELS = int(os.environ.get("LENS_MAX_PIXELS", "120000000"))
+DECODE_MAX = int(os.environ.get("LENS_DECODE_MAX", "50000000"))
+decode_slots = threading.BoundedSemaphore(2)  # full decodes at once (each can take a few hundred MB)
+
+
+class TooLarge(ValueError):
+    pass
+
+
+def decode(data, size):
+    """Untrusted image bytes -> oriented RGB image, decoded at about `size` px where the format allows (JPEG).
+    Returns (image, (w, h) of the original as displayed)."""
+    im = Image.open(io.BytesIO(data))  # header only
+    w, h = im.size
+    if im.getexif().get(0x0112, 1) in (5, 6, 7, 8):  # rotated by EXIF orientation
+        w, h = h, w
+    im.draft("RGB", (size, size))  # fast reduced-size JPEG decode
+    if im.size[0] * im.size[1] > DECODE_MAX:
+        raise TooLarge(f"image too large: {w}x{h}")
+    with decode_slots:
+        return ImageOps.exif_transpose(im).convert("RGB"), (w, h)
+
 # any open_clip model; default = multilingual SigLIP 2 (German + English queries). Changing it needs a new LENS_DB.
 MODEL = os.environ.get("LENS_MODEL", "ViT-L-16-SigLIP2-256")
 PRETRAINED = os.environ.get("LENS_PRETRAINED", "webli")
@@ -36,6 +62,13 @@ AUTH = (os.environ.get("NC_USER", "lens"), os.environ.get("NC_PASS", ""))
 DB = os.environ.get("LENS_DB", "/var/lib/lens/lens.db")
 PORT = int(os.environ.get("LENS_PORT", "8790"))
 ALLOW = {x.strip() for x in os.environ.get("LENS_ALLOW", "127.0.0.1").split(",") if x.strip()}
+HOST = os.environ.get("LENS_HOST", "0.0.0.0")
+# Shared secret: callers send "Authorization: Bearer <token>" (the Fotos app) or Basic auth with the token as password
+# (Memories, from userinfo in memories.lens.daemon_url). Unset = transition mode: no token needed and requests
+# without folders are still answered, so Lens and the Fotos app can be updated in either order.
+TOKEN = os.environ.get("LENS_TOKEN", "")
+TLS_CERT, TLS_KEY = os.environ.get("LENS_TLS_CERT"), os.environ.get("LENS_TLS_KEY")
+MAX_BODY = 16_000_000  # bytes per request (a search picture of up to 8 MB arrives base64-encoded in JSON)
 SCAN_EVERY = int(os.environ.get("LENS_SCAN_EVERY", "3600"))
 FETCHERS = int(os.environ.get("LENS_FETCHERS", "8" if torch.cuda.is_available() else "2"))
 BATCH = int(os.environ.get("LENS_BATCH", "64" if torch.cuda.is_available() else "8"))
@@ -202,7 +235,7 @@ class Index:
 
     def search_image(self, data, folders, limit):
         """Photos that look like an uploaded image (camera shot, screenshot, any picture)."""
-        im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+        im, _ = decode(data, 448)  # same reduced decode as the indexer
         with torch.no_grad():
             q = model.encode_image(preprocess(im).unsqueeze(0).to(dev, VDT)).float()
             q = torch.nn.functional.normalize(q, dim=-1)[0].float().cpu().numpy()
@@ -273,15 +306,18 @@ def fetch(item):
             return
         r.raise_for_status()
         meta = json.loads(base64.b64decode(r.headers.get("X-Memories-Metadata", "") or "e30=") or "{}")
-        im = Image.open(io.BytesIO(r.content))
-        w, h = im.size
-        if im.getexif().get(0x0112, 1) in (5, 6, 7, 8):  # rotated by EXIF orientation
-            w, h = h, w
-        im.draft("RGB", (448, 448))  # fast reduced-size JPEG decode
-        im = ImageOps.exif_transpose(im).convert("RGB")
-        ready.put((fileid, preprocess(im), {
-            "parent_id": meta.get("parent_id") or parent_id, "etag": meta.get("etag"), "w": w, "h": h,
-            "mimetype": meta.get("mimetype") or r.headers.get("Content-Type"), "epoch": meta.get("epoch"), "dayid": meta.get("dayid")}))
+        info = {"parent_id": meta.get("parent_id") or parent_id, "etag": meta.get("etag"),
+                "mimetype": meta.get("mimetype") or r.headers.get("Content-Type"), "epoch": meta.get("epoch"), "dayid": meta.get("dayid")}
+        try:
+            im, (w, h) = decode(r.content, 448)
+        except TooLarge as e:  # remember it without a vector, so the hourly scan doesn't fetch it again
+            log.warning("fetch %s skipped: %s", fileid, e)
+            with dblock:
+                db.execute("insert or replace into photos values (?,?,?,?,?,?,?,?,NULL)", (
+                    fileid, info["parent_id"], info["etag"], None, None, info["mimetype"], info["epoch"], info["dayid"]))
+                db.commit()
+            return
+        ready.put((fileid, preprocess(im), {**info, "w": w, "h": h}))
     except Exception as e:  # noqa: BLE001 - one bad file must not stop the pipeline
         stats["failed"] += 1
         log.warning("fetch %s failed: %s", fileid, e)
@@ -374,9 +410,12 @@ def _faces_for(fileid):
         return None
     r.raise_for_status()
     meta = json.loads(base64.b64decode(r.headers.get("X-Memories-Metadata", "") or "e30=") or "{}")
-    im = Image.open(io.BytesIO(r.content))
-    im.draft("RGB", (FACE_MAX, FACE_MAX))
-    faces = detect_faces(ImageOps.exif_transpose(im))
+    try:
+        im, _ = decode(r.content, FACE_MAX)
+    except TooLarge as e:
+        log.warning("faces %s skipped: %s", fileid, e)
+        return None
+    faces = detect_faces(im)
     with dblock:
         db.execute("insert or replace into faces values (?,?,?)", (fileid, meta.get("etag"), json.dumps(faces)))
         db.commit()
@@ -456,11 +495,43 @@ def serve():
 
     app = FastAPI()
 
+    def token_ok(request):
+        if not TOKEN:
+            return True
+        auth = request.headers.get("authorization", "")
+        scheme, _, cred = auth.partition(" ")
+        given = ""
+        if scheme.lower() == "bearer":
+            given = cred.strip()
+        elif scheme.lower() == "basic":  # Memories: https://lens:<token>@host:port as daemon_url
+            try:
+                given = base64.b64decode(cred.strip(), validate=True).decode().partition(":")[2]
+            except ValueError:
+                given = ""
+        return hmac.compare_digest(given.encode(), TOKEN.encode())
+
     @app.middleware("http")
     async def only_allowed(request: Request, call_next):
-        if request.client and request.client.host not in ALLOW:
+        host = request.client.host if request.client else None
+        if host not in ALLOW:
             return JSONResponse({"message": "forbidden"}, status_code=403)
+        # /v1/status (counts only) stays open to local health checks on the Lens host itself
+        if not token_ok(request) and not (request.url.path == "/v1/status" and host in ("127.0.0.1", "::1")):
+            return JSONResponse({"message": "unauthorized"}, status_code=401)
+        size = request.headers.get("content-length")
+        if request.method in ("POST", "PUT") and (size is None or not size.isdigit() or int(size) > MAX_BODY):
+            return JSONResponse({"message": f"send a body of at most {MAX_BODY} bytes with a Content-Length"}, status_code=413)
         return await call_next(request)
+
+    def scope(body):
+        """Folders to search in: always required once LENS_TOKEN is set, so results never depend on other
+        users' photos (ranking and cut-offs only ever see the caller's own folders)."""
+        folders = body.get("folders")
+        if folders is None:
+            if TOKEN:
+                raise ValueError("folders missing")
+            return None
+        return [int(x) for x in folders]
 
     @app.post("/v1/index")
     async def add(body: dict):
@@ -477,7 +548,11 @@ def serve():
         text = str(body.get("text", "")).strip()
         if not text:
             return JSONResponse({"message": "empty"}, status_code=400)
-        return {"hits": index.search(text, body.get("folders"), max(1, min(500, int(body.get("limit", 50)))))}
+        try:
+            folders = scope(body)
+        except (ValueError, TypeError):
+            return JSONResponse({"message": "folders missing"}, status_code=400)
+        return {"hits": index.search(text, folders, max(1, min(500, int(body.get("limit", 50)))))}
 
     def _limit(v):
         return max(1, min(2000, int(v or 50)))
@@ -496,18 +571,34 @@ def serve():
 
     @app.post("/v1/similar")
     def similar(body: dict):
-        hits = index.similar(int(body["fileid"]), body.get("folders"), _limit(body.get("limit")))
+        try:
+            folders = scope(body)
+        except (ValueError, TypeError):
+            return JSONResponse({"message": "folders missing"}, status_code=400)
+        hits = index.similar(int(body["fileid"]), folders, _limit(body.get("limit")))
         if hits is None:
             return JSONResponse({"message": "not indexed"}, status_code=404)
         return {"hits": hits}
 
     @app.post("/v1/search_image")
     async def search_image(request: Request, limit: int = 50):
+        """JSON {image: base64, folders, limit}; the picture alone as the body (no folders) only in transition mode."""
         data = await request.body()
-        if not data or len(data) > 15_000_000:
-            return JSONResponse({"message": "send one image (max 15 MB) as the request body"}, status_code=400)
+        folders = None
+        if request.headers.get("content-type", "").startswith("application/json"):
+            try:
+                body = json.loads(data)
+                data = base64.b64decode(body.get("image") or "", validate=True)
+                folders = scope(body)
+                limit = body.get("limit", limit)
+            except (ValueError, TypeError, AttributeError):
+                return JSONResponse({"message": "send {image, folders, limit}"}, status_code=400)
+        elif TOKEN:
+            return JSONResponse({"message": "folders missing"}, status_code=400)
+        if not data:
+            return JSONResponse({"message": "send one image"}, status_code=400)
         try:
-            hits = await asyncio.to_thread(index.search_image, data, None, _limit(limit))
+            hits = await asyncio.to_thread(index.search_image, data, folders, _limit(limit))
         except Exception as e:  # noqa: BLE001
             return JSONResponse({"message": f"not an image: {e}"}, status_code=400)
         return {"hits": hits}
@@ -518,7 +609,11 @@ def serve():
 
     start_workers()
     threading.Thread(target=scan_loop, daemon=True).start()
-    uvicorn.run(app, host="0.0.0.0", port=PORT, log_level="warning")
+    if not TOKEN:
+        log.warning("LENS_TOKEN is not set: requests are not authenticated (transition mode)")
+    # proxy_headers off: the client address must come from the connection, never from X-Forwarded-For
+    uvicorn.run(app, host=HOST, port=PORT, log_level="warning", proxy_headers=False,
+                ssl_certfile=TLS_CERT or None, ssl_keyfile=TLS_KEY or None)
 
 
 def bulk():
