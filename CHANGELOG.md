@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.12.0
+Closes the gap to the browser versions of Memories and Nextcloud Photos (everything except folder browsing).
+- Needs Nextcloud 35 or 36 and PHP 8.3
+- Albums: leave a shared album, remove your own photos from it, download a whole album, sort the list, fill an album automatically by date, place, tag (Nextcloud 36) and file name
+- Details: change the location (search or map), title, description, label, copyright, camera data and tags, also for several photos; change the date of several photos and keep the time between them; the details show people and albums; read a photo's metadata again
+- People: delete a person, move photos to another or a new person, see and assign faces that belong to nobody
+- Viewer: slideshow, 360° panoramas, video quality and conversion of videos the device cannot play
+- Editor: sliders for light and colour, sharpness, blur and vignette; straighten; the preview matches the saved picture
+- Rotate or mirror several photos without loss
+- Compare 2 to 4 photos side by side; "Year in numbers" with a picture to share
+- Collections: photos without a location, panoramas; empty the trash (only photos and videos)
+- Settings page: timeline folders, RAW stacking, identical photos, memories, video, map style and more; most are shared with Memories
+- RAW files are stacked behind their JPEG and are deleted, archived and changed together with it
+- Changed: albums show the oldest photos first, as in Memories (can be changed in the settings); memories show up to 10 photos per year (setting)
+- Fixed: removing a photo from an album failed
+- Fixed: edited photos with a rotation in the file were saved turned the wrong way
+- Fixed: the date dialog showed UTC instead of the local time for photos with a time zone
+- Fixed: the editor could not be closed when its picture did not load
+- Security: lists kept on the device belong to one account and are deleted on logout
+
 ## 1.11.0
 - Albums: "Add people" in the album menu shares an album with other users or groups on your Nextcloud and shows who is in it; they can view the album and add their own photos. People can be removed there again
 
