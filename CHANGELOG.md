@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.11.0
+- Albums: "Add people" in the album menu shares an album with other users or groups on your Nextcloud and shows who is in it; they can view the album and add their own photos. People can be removed there again
+
 ## 1.10.0
 - Security: "Search with a photo" and "Similar photos" send the user's timeline folders to Lens, which ranks and cuts only among the user's own photos; before, other users' photos could change which of your photos came back
 - Security: the Lens service can require a shared token and serve HTTPS (see lens/README.md); the app sends the token from `memories.lens.daemon_url` (`https://lens:<token>@host:8790`) as a Bearer header, also for faces

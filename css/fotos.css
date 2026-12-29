@@ -265,6 +265,16 @@ svg.i.fill { fill: currentColor; }
 .pgrid .person img { width: 68px; height: 68px; margin: 0 auto 6px; }
 .pgrid small { color: var(--text2); font-weight: 400; }
 
+/* people in an album */
+.sheet.tall { height: 80%; }
+.sheet h4 { margin: 10px 20px 4px; font-size: 13px; font-weight: 600; color: var(--text2); }
+.sheet .act.who { height: 60px; }
+.who .ava { width: 38px; height: 38px; border-radius: 19px; flex: none; display: grid; place-items: center; background: var(--surface2); color: var(--accent); font-weight: 700; }
+.who .nm { flex: 1; min-width: 0; }
+.who b, .who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who b { font-weight: 600; }
+.who small { color: var(--text2); font-size: 13px; font-weight: 400; }
+
 /* links */
 .linkbox { font-size: 14px; color: var(--text2); background: var(--surface2, rgba(255,255,255,.06)); border-radius: 12px; padding: 12px 14px; margin: 6px 0 10px; word-break: break-all; -webkit-user-select: all; user-select: all; }
 .pickbtn { width: auto !important; padding: 0 14px !important; font-weight: 600; color: var(--accent); margin-left: auto; }
