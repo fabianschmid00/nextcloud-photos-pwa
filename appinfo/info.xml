@@ -7,15 +7,16 @@
 
 - Virtualized timeline for tens of thousands of photos, pinch to change the grid, fast scroller
 - "On this day" memories from earlier years, shown as full-screen stories
-- Viewer with swipe, pinch and double-tap zoom, swipe down to close, swipe up for details and map, videos and live photos
+- Viewer with swipe, pinch and double-tap zoom, swipe down to close, swipe up for details and map, videos, live photos, panoramas and slideshow
 - Press and hold, then drag to select; share via the system share sheet, add to album, favorite, delete
-- Albums (create, rename, delete), favorites, videos and a trash view with restore
+- Editor with crop, straighten, light, colour and filters; change date, location, title and tags of one or several photos
+- Albums (create, share, download, fill automatically), favorites, videos and a trash view with restore
 - Search for people, places and things (from Recognize), albums and dates
 - Upload from the phone's photo library
 - English and German
 
 Open `/apps/fotopwa/` on your phone and add it to the home screen.]]></description>
-    <version>1.11.0</version>
+    <version>1.12.0</version>
     <licence>agpl</licence>
     <author homepage="https://github.com/fabianschmid00">Fabian Schmid</author>
     <namespace>FotoPwa</namespace>
@@ -28,8 +29,8 @@ Open `/apps/fotopwa/` on your phone and add it to the home screen.]]></descripti
     <screenshot>https://raw.githubusercontent.com/fabianschmid00/nextcloud-photos-pwa/main/screenshots/viewer.png</screenshot>
     <screenshot>https://raw.githubusercontent.com/fabianschmid00/nextcloud-photos-pwa/main/screenshots/collections.png</screenshot>
     <dependencies>
-        <php min-version="8.1"/>
-        <nextcloud min-version="30" max-version="35"/>
+        <php min-version="8.3"/>
+        <nextcloud min-version="35" max-version="36"/>
     </dependencies>
     <navigations>
         <navigation>

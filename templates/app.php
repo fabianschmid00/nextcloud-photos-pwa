@@ -1,6 +1,6 @@
 <?php /** @var array $_ */ ?>
 <!DOCTYPE html>
-<html lang="<?php p(str_starts_with($_['lang'], 'de') ? 'de' : 'en'); ?>" data-lang="<?php p($_['lang']); ?>" data-uid="<?php p($_['uid']); ?>" data-name="<?php p($_['name']); ?>" data-token="<?php p($_['token']); ?>" data-webroot="<?php p($_['webroot']); ?>" data-v="<?php p($_['v']); ?>" data-leaflet-js="<?php p($_['leafletJs']); ?>" data-leaflet-css="<?php p($_['leafletCss']); ?>">
+<html lang="<?php p(str_starts_with($_['lang'], 'de') ? 'de' : 'en'); ?>" data-lang="<?php p($_['lang']); ?>" data-uid="<?php p($_['uid']); ?>" data-name="<?php p($_['name']); ?>" data-token="<?php p($_['token']); ?>" data-webroot="<?php p($_['webroot']); ?>" data-v="<?php p($_['v']); ?>" data-leaflet-js="<?php p($_['leafletJs']); ?>" data-leaflet-css="<?php p($_['leafletCss']); ?>" data-nc="<?php p((string)$_['nc']); ?>" data-hls-js="<?php p($_['hlsJs']); ?>">
 <head>
 <meta charset="utf-8">
 <title>Fotos</title>

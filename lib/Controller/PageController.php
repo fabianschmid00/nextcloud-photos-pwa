@@ -11,6 +11,7 @@ use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\TemplateResponse;
+use OCP\Config\IUserConfig;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
@@ -47,17 +48,33 @@ class PageController extends Controller {
             'icon' => $this->url->linkTo('fotopwa', 'img/icon-180.png') . '?v=' . $v,
             'leafletJs' => $this->url->linkTo('fotopwa', 'js/vendor/leaflet.js') . '?v=' . $v,
             'leafletCss' => $this->url->linkTo('fotopwa', 'css/vendor/leaflet.css') . '?v=' . $v,
+            'hlsJs' => $this->url->linkTo('fotopwa', 'js/vendor/hls.light.min.js') . '?v=' . $v,
+            'nc' => \OCP\Server::get(\OCP\ServerVersion::class)->getMajorVersion(),
             'lang' => \OCP\Server::get(\OCP\L10N\IFactory::class)->getUserLanguage($user),
         ], TemplateResponse::RENDER_AS_BLANK);
-        $csp = new ContentSecurityPolicy();
+        try {
+            // Memories knows the map tile servers and the place search that the admin has set up
+            $csp = \OCP\Server::get(\OCA\Memories\Settings\SystemConfig::class)->getCSP();
+        } catch (\Throwable) {
+            $csp = new ContentSecurityPolicy();
+            $csp->addAllowedImageDomain('https://tile.openstreetmap.org');
+            $csp->addAllowedConnectDomain('https://nominatim.openstreetmap.org');
+        }
         $csp->addAllowedImageDomain('blob:');
         $csp->addAllowedImageDomain('data:');
-        $csp->addAllowedImageDomain('https://tile.openstreetmap.org');
         $csp->addAllowedMediaDomain('blob:');
         $csp->addAllowedMediaDomain("'self'");
         $csp->addAllowedWorkerSrcDomain("'self'");
         $res->setContentSecurityPolicy($csp);
         return $res;
+    }
+
+    /** the folders in which Nextcloud Photos looks for photos that match an album's filters (Photos itself only offers a way to write them) */
+    #[NoAdminRequired]
+    public function photosFolders(): JSONResponse {
+        $raw = \OCP\Server::get(IUserConfig::class)->getValueString($this->session->getUser()->getUID(), 'photos', 'photosSourceFolders', '["/Photos"]');
+        $folders = json_decode($raw, true);
+        return new JSONResponse(['folders' => is_array($folders) ? array_values(array_filter($folders, 'is_string')) : ['/Photos']]);
     }
 
     #[PublicPage]
