@@ -8,7 +8,7 @@ Closes the gap to the browser versions of Memories and Nextcloud Photos (everyth
 - People: delete a person, move photos to another or a new person, see and assign faces that belong to nobody
 - Viewer: slideshow, 360° panoramas, video quality and conversion of videos the device cannot play
 - Editor: sliders for light and colour, sharpness, blur and vignette; straighten; the preview matches the saved picture
-- Rotate or mirror several photos (JPEG, PNG, WebP) without loss
+- Rotate or mirror several photos without loss; also HEIC and AVIF, and live photos together with their video
 - Compare 2 to 4 photos side by side; "Year in numbers" with a picture to share
 - Collections: photos without a location, panoramas; empty the trash (only photos and videos)
 - Settings page: timeline folders, RAW stacking, identical photos, memories, video, map style and more; most are shared with Memories
