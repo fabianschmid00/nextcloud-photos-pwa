@@ -11,7 +11,7 @@ A Nextcloud app (`fotopwa`) that turns [Memories](https://github.com/pulsejet/me
 - **Viewer:** date and place in the header, shared-element open/close animation, swipe between photos, pinch and double-tap zoom, swipe down to close, swipe up for details (date, camera, file, location with a small map), videos with custom controls and a choice of quality, live photos (press and hold), 360° panoramas, slideshow, compare 2–4 photos.
 - **Selection:** long-press and drag to select, select a whole day; share (iOS share sheet), share link, download as ZIP, add to album, favorite, archive, delete (to the Nextcloud trash).
 - **Editing:** crop with aspect presets, straighten, rotate, flip, sliders for light and colour, filters (saved by Memories' image editor as a copy or over the original).
-- **Details:** change date, location, title, description, tags and camera data of one or several photos; rotate several photos without loss.
+- **Details:** change date, location, title, description, tags and camera data of one or several photos; rotate several JPEG, PNG or WebP photos without loss.
 - **Map:** all photos with a location on an OpenStreetMap map, grouped into clusters with previews.
 - **Trash:** browse deleted photos and videos (press and hold, then drag to select several), restore them, delete them for good, or empty the trash.
 - **Collections:** favorites, videos, map, panoramas, photos without a location, year in numbers, archive, trash and your albums: create, sort, download, fill automatically (date, place, tag, file name), rename, delete albums, share them with other users and groups or by link, add and remove photos, set the cover. Albums shared with you are listed separately.
@@ -52,7 +52,7 @@ To update: `git pull` in the app folder (and `occ upgrade` if the version in `ap
 
 - **Status bar:** the app uses the opaque `default` status bar. With `black-translucent`, recent iOS versions put a system blur over the top of the screen that no CSS can remove. iOS reads this setting only when the icon is added, so re-add the icon after changing it.
 - **Empty band at the bottom:** with `black-translucent`, iOS launches home-screen apps one status bar too short and only grows them if the root element is `100vh` tall (not `100%`/`100dvh`). The CSS sets this in standalone mode, both via the `display-mode` media query and via a class set before the CSS loads. Background: [ios-pwa-status-bar-gap](https://github.com/LivingSparks10/ios-pwa-status-bar-gap).
-- **Previews:** the grid only requests 256 px squares and the viewer 1024 px previews, because Nextcloud pre-generates these sizes; other sizes are rendered on demand, which is slow on small servers. Full resolution loads only when zooming in.
+- **Previews:** the grid only requests 256 px squares and the viewer 1024 px previews, because Nextcloud pre-generates these sizes; other sizes are rendered on demand, which is slow on small servers. By default, full resolution loads only when zooming in (setting).
 
 ## Releasing
 
